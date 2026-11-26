@@ -14,7 +14,8 @@ class User(UserMixin, db.Model):
     """Користувач сайту. UserMixin додає is_authenticated, is_active, get_id() тощо."""
     __tablename__ = 'users'
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)   # номер користувача (на нього посилається posts.user_id)
+    # unique=True — у двох користувачів не може бути однакового імені чи email
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     # ЛР9: тут зберігається НЕ сам пароль, а його bcrypt-хеш, наприклад '$2b$12$Rtb...'
@@ -44,6 +45,7 @@ class User(UserMixin, db.Model):
             return False
 
     def __repr__(self) -> str:
+        # як користувач виглядає у flask shell: <User 'olesia' (olesia@example.com)>
         return f'<User {self.username!r} ({self.email})>'
 
 

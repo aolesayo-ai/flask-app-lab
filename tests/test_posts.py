@@ -15,6 +15,7 @@ class PostCrudTestCase(unittest.TestCase):
         self.ctx.push()
         db.create_all()
         self.client = self.app.test_client()
+        # ЛР8: тестові дані для зв'язків — 2 користувачі (автори) і 2 теги
         self.user1 = User(username='olesia', email='olesia@example.com', password='x')
         self.user2 = User(username='admin', email='admin@example.com', password='x')
         self.tag_python = Tag(name='python')
@@ -55,6 +56,7 @@ class PostCrudTestCase(unittest.TestCase):
     # ---------- Model ----------
 
     def test_model_defaults_and_relations(self):
+        # ЛР8: перевіряємо обидва зв'язки в обидва боки: post.user / user.posts і post.tags / tag.posts
         post = self.add(tags=[self.tag_python, self.tag_flask])
         self.assertTrue(post.is_active)
         self.assertIsInstance(post.posted, datetime)
@@ -90,6 +92,7 @@ class PostCrudTestCase(unittest.TestCase):
         self.assertIn('Post added successfully', self.text(self.client.get('/post')))
 
     def test_create_post_with_tags(self):
+        # ЛР8 п.11: форма надсилає кілька значень tags, вони мають зберегтися як об'єкти Tag
         data = self.post_data()
         data['tags'] = [str(self.tag_python.id), str(self.tag_flask.id)]
         self.client.post('/post/create', data=data)
@@ -103,6 +106,7 @@ class PostCrudTestCase(unittest.TestCase):
         self.assertEqual(db.session.scalars(db.select(Post)).all(), [])
 
     def test_create_post_unknown_author_rejected(self):
+        # ЛР8: id автора 999 немає в choices форми -> форма відхиляє запит, пост не створюється
         response = self.client.post('/post/create', data=self.post_data(author_id='999'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(db.session.scalars(db.select(Post)).all(), [])
@@ -185,6 +189,7 @@ class PostCrudTestCase(unittest.TestCase):
         self.assertIsNotNone(db.session.get(Post, post.id))  # GET нічого не видаляє
 
     def test_delete_post_keeps_tags(self):
+        # ЛР8: видалення поста прибирає лише його рядки з post_tags, сам тег лишається
         post = self.add(tags=[self.tag_python])
         post_id = post.id
         response = self.client.post(f'/post/{post_id}/delete')

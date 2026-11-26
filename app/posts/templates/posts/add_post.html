@@ -19,12 +19,15 @@
             {{ render_field(form.content) }}
             {{ render_field(form.category) }}
             {{ render_field(form.publish_date) }}
+            {# ЛР8 п.8: випадний список авторів — варіанти завантажено з таблиці users у PostForm.__init__ #}
             {{ render_field(form.author_id) }}
             <div class="mb-3">
                 <span class="form-label fw-bold d-block mb-2">{{ form.tags.label.text }}</span>
+                {# ЛР8 п.11: вибір кількох тегів. Перебираємо варіанти поля tags і для кожного малюємо галочку; CSS (.tag-option) робить з них кнопки-«пігулки» #}
                 <div class="tag-picker">
                     {% for option in form.tags %}
                     <label class="tag-option">
+                        {# option() малює один <input type="checkbox" name="tags" value="id тегу">; якщо тег вибрано — з атрибутом checked #}
                         {{ option() }}
                         <span>#{{ option.label.text }}</span>
                     </label>
