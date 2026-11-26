@@ -22,7 +22,11 @@ class User(UserMixin, db.Model):
     # (String(255), бо хеш довгий — 60 символів)
     password: Mapped[str] = mapped_column(String(255), nullable=False)
 
-    # Зв'язок з постами (один до багатьох) — з лабораторної 8
+    # ================= ЛР8 п.3: зв'язок з постами — «ОДИН ДО БАГАТЬОХ» =================
+    # posts — список усіх постів цього користувача: user.posts -> [<Post 1>, <Post 4>]
+    #   Колонки posts у таблиці users НЕМАЄ: SQLAlchemy шукає пости, у яких user_id = id цього користувача.
+    #   back_populates='user'           — у класі Post зворотний бік називається user (post.user)
+    #   cascade='all, delete-orphan'    — видалили користувача -> видаляються і його пости
     posts: Mapped[list['Post']] = relationship(back_populates='user', cascade='all, delete-orphan')
 
     def set_password(self, raw_password: str) -> None:
