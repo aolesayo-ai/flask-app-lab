@@ -41,6 +41,8 @@ def create_app(config_name=None):
     from .views import register_routes
     register_routes(app)
 
+    # ЛР8: імпортуємо модель User, щоб вона зареєструвалась у db.metadata —
+    # інакше Alembic не побачить таблицю users і не створить для неї міграцію
     from .users import models as _user_models  # noqa: F401 (щоб Alembic бачив модель)
     from .users.views import users_bp
     app.register_blueprint(users_bp, url_prefix='/users')

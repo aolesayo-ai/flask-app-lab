@@ -13,10 +13,12 @@
         {% if not post.is_active %}<span class="badge bg-secondary mb-2">Прихований</span>{% endif %}
         <h2 class="card-title">{{ post.title }}</h2>
         <p class="post-meta">
+            {# ЛР8: автор через зв'язок post.user (за зовнішнім ключем user_id); у старих постів автора може не бути #}
             Автор: <strong>{{ post.user.username if post.user else 'невідомий' }}</strong> ·
             Дата: {{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted }}
         </p>
         <p class="card-text" style="white-space: pre-line;">{{ post.content }}</p>
+        {# ЛР8 п.12: теги поста. post.tags — список об'єктів Tag, SQLAlchemy бере їх через таблицю post_tags #}
         {% if post.tags %}
         <div class="post-tags mt-3">
             <span class="post-tags-label">Теги:</span>
