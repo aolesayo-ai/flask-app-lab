@@ -8,13 +8,17 @@ class AuthTestCase(unittest.TestCase):
     """Лабораторна 9: реєстрація, вхід/вихід, Flask-Login."""
 
     def setUp(self):
-        self.app = create_app('testing')
-        self.ctx = self.app.app_context()
+        # виконується ПЕРЕД кожним тестом
+        self.app = create_app('testing')   # TestingConfig: база в пам'яті, CSRF вимкнено
+        self.ctx = self.app.app_context()  # контекст застосунку потрібен для роботи з db
         self.ctx.push()
-        db.create_all()
+        db.create_all()                    # порожні таблиці для кожного тесту
+        # test_client — «фальшивий браузер»: зберігає кукі між запитами,
+        # тому після login() наступні запити вже від імені користувача, що увійшов
         self.client = self.app.test_client()
 
     def tearDown(self):
+        # виконується ПІСЛЯ кожного тесту: прибираємо за собою
         db.session.remove()
         db.drop_all()
         self.ctx.pop()
@@ -36,6 +40,7 @@ class AuthTestCase(unittest.TestCase):
                                 **kwargs)
 
     def create_user(self, username='olesia', email='olesia@example.com', password='secret123'):
+        # створює користувача напряму в БД (минаючи форму) з хешованим паролем
         user = User(username=username, email=email)
         user.set_password(password)
         db.session.add(user)
@@ -71,6 +76,7 @@ class AuthTestCase(unittest.TestCase):
         user = db.session.scalar(db.select(User).where(User.username == 'olesia'))
         self.assertIsNotNone(user)
         self.assertEqual(user.email, 'olesia@example.com')
+        # головна перевірка безпеки: у БД лежить хеш, а не пароль
         self.assertNotEqual(user.password, 'secret123')       # відкритий пароль не зберігається
         self.assertTrue(user.password.startswith('$2b$'))     # bcrypt-хеш
         self.assertTrue(user.check_password('secret123'))
@@ -127,6 +133,7 @@ class AuthTestCase(unittest.TestCase):
     # ---------- @login_required ----------
 
     def test_protected_pages_redirect_anonymous_to_login(self):
+        # гість (нічого не логінили) -> @login_required має перекинути на вхід з ?next=
         for url in ('/users/account', '/users/all', '/users/profile'):
             with self.subTest(url=url):
                 response = self.client.get(url)

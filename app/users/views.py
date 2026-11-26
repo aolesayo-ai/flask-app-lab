@@ -1,10 +1,15 @@
 from flask import (Blueprint, flash, make_response, redirect, render_template, request, session,
                    url_for)
+# ЛР9: з Flask-Login беремо:
+#   current_user   — хто зараз на сайті (користувач або «анонім»)
+#   login_required — декоратор-«охоронець» для сторінок лише для тих, хто увійшов
+#   login_user     — «впустити» користувача (записати його id у сесію)
+#   logout_user    — «випустити» (видалити id із сесії)
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app import db
 
-from .forms import LoginForm, RegistrationForm
+from .forms import LoginForm, RegistrationForm   # ЛР9: форми реєстрації та входу
 from .models import User
 
 # Створюємо блюпринт для користувачів
@@ -15,18 +20,23 @@ users_bp = Blueprint('users', __name__, template_folder='templates')
 
 @users_bp.route('/register', methods=['GET', 'POST'])
 def register():
-    if current_user.is_authenticated:          # уже увійшов — реєстрація не потрібна
+    # ЛР9 п.7: той, хто вже увійшов, реєструватися не повинен — одразу на профіль
+    if current_user.is_authenticated:
         return redirect(url_for('users.account'))
 
     form = RegistrationForm()
+    # validate_on_submit() = «це POST-запит і всі валідатори пройшли»
+    # (зокрема validate_username / validate_email з перевіркою унікальності в БД)
     if form.validate_on_submit():
+        # email зберігаємо в нижньому регістрі, щоб потім легко знаходити користувача
         user = User(username=form.username.data, email=form.email.data.lower())
-        user.set_password(form.password.data)  # у БД потрапляє лише bcrypt-хеш
-        db.session.add(user)
-        db.session.commit()
+        user.set_password(form.password.data)  # у БД потрапляє лише bcrypt-хеш, не сам пароль
+        db.session.add(user)                   # додаємо в сесію БД
+        db.session.commit()                    # зберігаємо в таблицю users
         flash(f'Акаунт {user.username} створено! Тепер можна увійти.', 'success')
-        return redirect(url_for('users.login'))
+        return redirect(url_for('users.login'))   # PRG: після POST — редирект на вхід
 
+    # форму відправили, але є помилки — показуємо загальне червоне повідомлення
     if form.is_submitted():
         flash('Реєстрацію не завершено: виправте помилки у формі.', 'error')
     return render_template('users/register.html', form=form, title='Реєстрація')
@@ -34,20 +44,29 @@ def register():
 
 @users_bp.route('/login', methods=['GET', 'POST'])
 def login():
+    # ЛР9 п.7: якщо вже увійшли — сторінка входу не потрібна
     if current_user.is_authenticated:
         return redirect(url_for('users.account'))
 
     form = LoginForm()
     if form.validate_on_submit():
+        # шукаємо користувача за email (SQLAlchemy 2.0)
         user = db.session.scalar(db.select(User).where(User.email == form.email.data.lower()))
-        if user and user.check_password(form.password.data):   # порівняння хешів
-            login_user(user, remember=form.remember.data)        # id користувача -> сесія
-            session['username'] = user.username
+        # перевіряємо: користувач існує І хеш введеного пароля збігається з хешем у БД
+        if user and user.check_password(form.password.data):
+            # login_user() записує id користувача в сесію (рядком) — тепер він «увійшов»;
+            # remember=True додає довготривалу кукі «Запам'ятати мене»
+            login_user(user, remember=form.remember.data)
+            session['username'] = user.username   # ім'я в сесії (за завданням п.4)
             flash('Успішний вхід до системи!', 'success')
+            # next — адреса сторінки, яку гість хотів відкрити до входу (/users/login?next=/users/all).
+            # Перевіряємо, що це внутрішня адреса сайту ('/...'), а не чужий сайт ('//evil.com').
             next_page = request.args.get('next')
             if next_page and next_page.startswith('/') and not next_page.startswith('//'):
                 return redirect(next_page)
             return redirect(url_for('users.account'))
+        # однакове повідомлення і для неіснуючого email, і для неправильного пароля —
+        # так зловмисник не дізнається, які email зареєстровані
         flash('Невірний email або пароль.', 'error')
 
     return render_template('users/login.html', form=form, title='Вхід')
@@ -55,21 +74,23 @@ def login():
 
 @users_bp.route('/logout')
 def logout():
-    logout_user()
-    session.pop('username', None)
+    logout_user()                  # ЛР9: Flask-Login видаляє id користувача із сесії
+    session.pop('username', None)  # прибираємо і наше ім'я із сесії
     flash('Ви вийшли з системи.', 'success')
     return redirect(url_for('users.login'))
 
 
 @users_bp.route('/account')
-@login_required
+@login_required   # ЛР9: гостя перекине на users.login (login_manager.login_view) з ?next=/users/account
 def account():
+    # дані користувача шаблон бере з current_user, тому нічого не передаємо
     return render_template('users/account.html', title='Мій акаунт')
 
 
 @users_bp.route('/all')
-@login_required
+@login_required   # ЛР9 п.5, п.7: список користувачів бачать лише авторизовані
 def users_list():
+    # усі користувачі за порядком id; кількість рахує шаблон через |length
     users = db.session.scalars(db.select(User).order_by(User.id)).all()
     return render_template('users/users.html', users=users, title='Користувачі')
 
@@ -77,7 +98,7 @@ def users_list():
 # ---------- Лабораторна 4: кукі та тема (доступно лише після входу) ----------
 
 @users_bp.route('/profile', methods=['GET', 'POST'])
-@login_required
+@login_required   # ЛР9: раніше перевіряли session['username'] вручну, тепер — декоратор
 def profile():
     if request.method == 'POST':
         action = request.form.get('action')
@@ -108,6 +129,7 @@ def profile():
 
         return resp
 
+    # ЛР9: ім'я беремо з current_user (раніше — з session['username'])
     return render_template('users/profile.html', username=current_user.username,
                            cookies=request.cookies)
 

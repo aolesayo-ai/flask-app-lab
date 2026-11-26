@@ -1,8 +1,8 @@
 import os
 
 from flask import Flask, flash, redirect, render_template, request
-from flask_bcrypt import Bcrypt
-from flask_login import LoginManager
+from flask_bcrypt import Bcrypt          # ЛР9: хешування паролів алгоритмом bcrypt
+from flask_login import LoginManager     # ЛР9: керування входом/виходом і сесією користувача
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
@@ -24,12 +24,19 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 migrate = Migrate()
+# ЛР9: об'єкт Bcrypt створюємо тут, а до застосунку підключаємо в create_app()
+# (так само, як db і migrate — патерн application factory)
 bcrypt = Bcrypt()
 
-# Лабораторна 9: Flask-Login
+# ---------------- Лабораторна 9: Flask-Login ----------------
+# LoginManager — головний об'єкт Flask-Login: пам'ятає, хто увійшов,
+# і не пускає гостей на сторінки з @login_required
 login_manager = LoginManager()
-login_manager.login_view = 'users.login'           # куди перенаправляти неавторизованих
+# endpoint сторінки входу: сюди перекидає гостя, який відкрив захищену сторінку
+login_manager.login_view = 'users.login'
+# текст flash-повідомлення, яке гість побачить на сторінці входу
 login_manager.login_message = 'Увійдіть, щоб переглянути цю сторінку.'
+# категорія цього повідомлення ('info' -> синій Bootstrap-алерт)
 login_manager.login_message_category = 'info'
 
 
@@ -45,8 +52,8 @@ def create_app(config_name=None):
     # розширення
     db.init_app(app)
     migrate.init_app(app, db, render_as_batch=True)
-    bcrypt.init_app(app)
-    login_manager.init_app(app)
+    bcrypt.init_app(app)          # ЛР9: підключаємо bcrypt до конкретного застосунку
+    login_manager.init_app(app)   # ЛР9: Flask-Login тепер обробляє кожен запит (current_user тощо)
 
     # маршрути та блюпринти
     from .views import register_routes

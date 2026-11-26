@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{# ЛР9: список усіх користувачів (захищений @login_required). Маршрут users.users_list передає сюди список users з БД #}
 {% block title %}Користувачі{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0" style="color: inherit;">Зареєстровані користувачі</h2>
+    {# |length — фільтр Jinja, рахує кількість користувачів у списку #}
     <span class="badge bg-primary fs-6">Усього: {{ users | length }}</span>
 </div>
 {% if users %}
@@ -14,6 +16,7 @@
             </thead>
             <tbody>
                 {% for user in users %}
+                {# виділяємо рядок поточного користувача #}
                 <tr {% if user.id == current_user.id %}class="table-primary"{% endif %}>
                     <td>{{ user.id }}</td>
                     <td>{{ user.username }}{% if user.id == current_user.id %} <span class="badge bg-secondary">це ви</span>{% endif %}</td>
@@ -25,6 +28,7 @@
         </table>
     </div>
 </div>
+{# якщо користувачів немає — показуємо повідомлення (вимога п.5) #}
 {% else %}
 <div class="alert alert-info">Зареєстрованих користувачів поки немає.</div>
 {% endif %}

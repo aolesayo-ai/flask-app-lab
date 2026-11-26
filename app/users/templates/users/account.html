@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{# ЛР9: сторінка профілю (захищена @login_required). Усі дані беремо з current_user — це об'єкт User, якого Flask-Login завантажив через user_loader #}
 {% block title %}Мій акаунт{% endblock %}
 {% block content %}
 <div class="row justify-content-center mt-4">
@@ -8,6 +9,7 @@
                 <div class="d-flex align-items-center mb-4">
                     <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-3"
                          style="width: 64px; height: 64px; font-size: 1.8rem;">
+                        {# перша літера імені для «аватарки» #}
                         {{ current_user.username[0] | upper }}
                     </div>
                     <div>
@@ -20,6 +22,7 @@
                     <tr><th>Ім'я користувача</th><td>{{ current_user.username }}</td></tr>
                     <tr><th>Email</th><td>{{ current_user.email }}</td></tr>
                     <tr><th>Кількість постів</th><td>{{ current_user.posts | length }}</td></tr>
+                    {# ім'я, яке маршрут login записав у session['username'] (вимога п.4 завдання) #}
                     <tr><th>Ім'я в сесії</th><td>{{ session.get('username') }}</td></tr>
                 </table>
                 <div class="d-flex flex-wrap gap-2">

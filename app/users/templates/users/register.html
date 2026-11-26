@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{# ЛР9: сторінка реєстрації. Форма RegistrationForm перевіряє дані, а маршрут users.register хешує пароль і зберігає користувача в БД #}
 {% from 'macros/_render_field.html' import render_field %}
 {% block title %}Реєстрація{% endblock %}
 {% block content %}
@@ -8,7 +9,9 @@
             <div class="card-body p-4 text-dark">
                 <h2 class="text-center mb-4">Реєстрація</h2>
                 <form method="POST" action="{{ url_for('users.register') }}" novalidate>
+                    {# CSRF-токен: прихований захисний код, без нього Flask-WTF не прийме форму #}
                     {{ form.hidden_tag() }}
+                    {# ЛР9: render_field — макрос, який малює поле з Bootstrap-класами та помилками валідації під ним (наприклад «Користувач із таким іменем вже існує») #}
                     {{ render_field(form.username) }}
                     {{ render_field(form.email) }}
                     {{ render_field(form.password) }}

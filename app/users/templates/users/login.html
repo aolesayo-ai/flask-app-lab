@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{# ЛР9: сторінка входу. Маршрут users.login шукає користувача за email і порівнює хеш пароля через user.check_password() #}
 {% from 'macros/_render_field.html' import render_field %}
 {% block title %}Вхід{% endblock %}
 {% block content %}
@@ -8,9 +9,11 @@
             <div class="card-body p-4 text-dark">
                 <h2 class="text-center mb-4">Вхід</h2>
                 <form method="POST" novalidate>
+                    {# CSRF-токен форми #}
                     {{ form.hidden_tag() }}
                     {{ render_field(form.email) }}
                     {{ render_field(form.password) }}
+                    {# галочка «Запам'ятати мене» -> login_user(user, remember=True) #}
                     {{ render_field(form.remember) }}
                     {{ form.submit(class="btn btn-info w-100 text-white") }}
                 </form>
