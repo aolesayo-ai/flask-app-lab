@@ -1,5 +1,7 @@
-from flask import (Blueprint, flash, make_response, redirect, render_template, request, session,
-                   url_for)
+import os
+
+from flask import (Blueprint, current_app, flash, make_response, redirect, render_template, request,
+                   session, url_for)
 # ЛР9: з Flask-Login беремо:
 #   current_user   — хто зараз на сайті (користувач або «анонім»)
 #   login_required — декоратор-«охоронець» для сторінок лише для тих, хто увійшов
@@ -9,11 +11,26 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from app import db
 
-from .forms import LoginForm, RegistrationForm   # ЛР9: форми реєстрації та входу
+from app.utils.uploads import InvalidImageError, delete_file, save_image
+
+from .forms import EditProfileForm, LoginForm, RegistrationForm   # ЛР9/ЛР10: форми
 from .models import User
 
-# Створюємо блюпринт для користувачів
-users_bp = Blueprint('users', __name__, template_folder='templates')
+# Створюємо блюпринт для користувачів.
+# ЛР10: static_folder — тут зберігаються аватарки (URL: /users/static/avatars/...)
+users_bp = Blueprint('users', __name__, template_folder='templates', static_folder='static')
+
+
+def avatar_folder():
+    return current_app.config.get('AVATAR_UPLOAD_FOLDER') or os.path.join(users_bp.static_folder, 'avatars')
+
+
+@users_bp.app_template_global()
+def avatar_url(user):
+    """URL аватарки або None (тоді шаблон показує кружечок з першою літерою імені)."""
+    if user and user.avatar and os.path.isfile(os.path.join(avatar_folder(), user.avatar)):
+        return url_for('users.static', filename=f'avatars/{user.avatar}')
+    return None
 
 
 # ---------- Лабораторна 9: реєстрація, вхід, вихід ----------
@@ -33,6 +50,7 @@ def register():
         user.set_password(form.password.data)  # у БД потрапляє лише bcrypt-хеш, не сам пароль
         db.session.add(user)                   # додаємо в сесію БД
         db.session.commit()                    # зберігаємо в таблицю users
+        current_app.logger.info('Реєстрація: %s', user.username)   # ЛР10: журнал подій
         flash(f'Акаунт {user.username} створено! Тепер можна увійти.', 'success')
         return redirect(url_for('users.login'))   # PRG: після POST — редирект на вхід
 
@@ -57,6 +75,7 @@ def login():
             # login_user() записує id користувача в сесію (рядком) — тепер він «увійшов»;
             # remember=True додає довготривалу кукі «Запам'ятати мене»
             login_user(user, remember=form.remember.data)
+            current_app.logger.info('Вхід: %s', user.username)   # ЛР10: журнал подій
             session['username'] = user.username   # ім'я в сесії (за завданням п.4)
             flash('Успішний вхід до системи!', 'success')
             # next — адреса сторінки, яку гість хотів відкрити до входу (/users/login?next=/users/all).
@@ -90,9 +109,72 @@ def account():
 @users_bp.route('/all')
 @login_required   # ЛР9 п.5, п.7: список користувачів бачать лише авторизовані
 def users_list():
-    # усі користувачі за порядком id; кількість рахує шаблон через |length
-    users = db.session.scalars(db.select(User).order_by(User.id)).all()
-    return render_template('users/users.html', users=users, title='Користувачі')
+    # ЛР10: список з пагінацією; загальну кількість дає pagination.total
+    page = request.args.get('page', 1, type=int)
+    pagination = db.paginate(db.select(User).order_by(User.id), page=page,
+                             per_page=current_app.config['USERS_PER_PAGE'], error_out=False)
+    return render_template('users/users.html', pagination=pagination, users=pagination.items,
+                           title='Користувачі')
+
+
+# ---------- Лабораторна 10: профілі та підписки ----------
+
+@users_bp.route('/u/<username>')
+def profile_page(username):
+    """Публічний профіль: аватарка, інформація, статистика, кнопка «Підписатися», пости."""
+    from app.posts.models import Post
+    from app.posts.views import posts_query
+    user = db.first_or_404(db.select(User).where(User.username == username))
+    page = request.args.get('page', 1, type=int)
+    stmt = posts_query().where(Post.user_id == user.id)
+    pagination = db.paginate(stmt, page=page, per_page=current_app.config['POSTS_PER_PAGE'],
+                             error_out=False)
+    likes_received = db.session.scalar(
+        db.select(db.func.count()).select_from(Post).join(Post.liked_by).where(Post.user_id == user.id))
+    stats = {
+        'posts': len(user.posts), 'followers': len(user.followers), 'following': len(user.following),
+        'likes': likes_received or 0, 'comments': len(user.comments),
+    }
+    return render_template('users/profile_page.html', user=user, pagination=pagination, stats=stats,
+                           title=user.display_name)
+
+
+@users_bp.route('/u/<username>/<any(followers, following):kind>')
+def follow_list(username, kind):
+    """Списки «Підписники» та «Підписки»."""
+    user = db.first_or_404(db.select(User).where(User.username == username))
+    people = user.followers if kind == 'followers' else user.following
+    return render_template('users/follow_list.html', user=user, people=people, kind=kind,
+                           title='Підписники' if kind == 'followers' else 'Підписки')
+
+
+@users_bp.route('/edit-profile', methods=['GET', 'POST'])
+@login_required
+def edit_profile():
+    form = EditProfileForm(original_user=current_user, obj=current_user)
+    if form.validate_on_submit():
+        current_user.username = form.username.data
+        current_user.full_name = form.full_name.data or None
+        current_user.location = form.location.data or None
+        current_user.bio = form.bio.data or None
+        current_user.email_notifications = form.email_notifications.data
+        try:
+            if form.remove_avatar.data and current_user.avatar:
+                delete_file(avatar_folder(), current_user.avatar)
+                current_user.avatar = None
+            file = form.avatar.data
+            if file and getattr(file, 'filename', ''):
+                new_name = save_image(file, avatar_folder(), square=256)   # квадрат 256×256
+                delete_file(avatar_folder(), current_user.avatar)
+                current_user.avatar = new_name
+        except InvalidImageError as exc:
+            form.avatar.errors.append(str(exc))
+        else:
+            db.session.commit()
+            session['username'] = current_user.username
+            flash('Профіль оновлено.', 'success')
+            return redirect(url_for('users.profile_page', username=current_user.username))
+    return render_template('users/edit_profile.html', form=form, title='Редагування профілю')
 
 
 # ---------- Лабораторна 4: кукі та тема (доступно лише після входу) ----------

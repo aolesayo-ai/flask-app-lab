@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from 'macros/_avatar.html' import avatar %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="sn-card p-4 mx-auto" style="max-width: 720px;">
+    <a class="sn-meta" href="{{ url_for('users.profile_page', username=user.username) }}">← профіль @{{ user.username }}</a>
+    <h3 class="mt-2 mb-3">{{ title }} ({{ people | length }})</h3>
+    {% for person in people %}
+    <div class="d-flex align-items-center gap-3 py-2 border-bottom">
+        <a href="{{ url_for('users.profile_page', username=person.username) }}">{{ avatar(person, 44) }}</a>
+        <div class="flex-grow-1">
+            <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('users.profile_page', username=person.username) }}">{{ person.display_name }}</a>
+            <div class="sn-meta">@{{ person.username }}</div>
+        </div>
+        {% if current_user.is_authenticated and current_user.id != person.id %}
+        {% set following = current_user.is_following(person) %}
+        <button class="btn btn-sm follow-btn {{ 'btn-outline-secondary' if following else 'btn-primary' }}"
+                data-username="{{ person.username }}" data-following="{{ '1' if following else '0' }}">
+            {{ 'Ви підписані ✓' if following else '+ Підписатися' }}
+        </button>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">Список порожній.</p>
+    {% endfor %}
+</div>
+{% endblock %}

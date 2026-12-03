@@ -1,0 +1,9 @@
+Привіт, {{ recipient.display_name }}!
+
+{{ actor.display_name }} (@{{ actor.username }}) прокоментував(-ла) ваш пост «{{ post.title }}»:
+
+"{{ comment.body }}"
+
+Переглянути: {{ url_for('posts.detail_post', id=post.id, _external=True) }}#comments
+
+— Пітон-Соцмережа

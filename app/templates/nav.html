@@ -1,25 +1,57 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+{% from 'macros/_avatar.html' import avatar %}
+<nav class="navbar navbar-expand-xl navbar-dark bg-dark">
   <div class="container">
-    <a class="navbar-brand" href="#">Мій сайтик з Пітона</a>
+    <a class="navbar-brand fw-bold" href="{{ url_for('posts.feed') if current_user.is_authenticated else url_for('posts.all_posts') }}">
+      🐍 Пітон-Соцмережа
+    </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-      <div class="navbar-nav ms-auto">
+      <div class="navbar-nav me-auto">
+        {% if current_user.is_authenticated %}
+        <a class="nav-link" href="{{ url_for('posts.feed') }}">Стрічка</a>
+        {% endif %}
+        <a class="nav-link" href="{{ url_for('posts.all_posts') }}">Усі пости</a>
+        <a class="nav-link" href="{{ url_for('products.products_list') }}">Товари</a>
         <a class="nav-link" href="{{ url_for('resume') }}">Резюме</a>
         <a class="nav-link" href="{{ url_for('contact') }}">Контакти</a>
-        <a class="nav-link" href="{{ url_for('products.products_list') }}">Товари</a>
-        <a class="nav-link" href="{{ url_for('posts.all_posts') }}">Пости</a>
-        {# ЛР9 п.7: меню залежить від того, чи увійшов користувач.
-           current_user Flask-Login автоматично передає в усі шаблони;
-           для гостя is_authenticated = False #}
+      </div>
+
+      {# ЛР10: пошук користувачів і публікацій #}
+      <form class="d-flex nav-search me-xl-3 my-2 my-xl-0" action="{{ url_for('search.index') }}" method="get" role="search">
+        <input class="form-control form-control-sm" type="search" name="q" placeholder="🔍 Пошук…"
+               value="{{ request.args.get('q', '') if request.endpoint == 'search.index' else '' }}" aria-label="Пошук">
+      </form>
+
+      <div class="navbar-nav align-items-xl-center">
+        {# ЛР9 п.7 / ЛР10: меню залежить від того, чи увійшов користувач (current_user.is_authenticated) #}
         {% if current_user.is_authenticated %}
-        {# увійшов: показуємо Користувачі / Профіль / Вихід #}
-        <a class="nav-link" href="{{ url_for('users.users_list') }}">Користувачі</a>
-        <a class="nav-link" href="{{ url_for('users.account') }}">Профіль ({{ current_user.username }})</a>
-        <a class="nav-link" href="{{ url_for('users.logout') }}">Вихід</a>
+        <a class="nav-link" href="{{ url_for('posts.add_post') }}" title="Новий пост">✏️ Пост</a>
+        {# дзвіночок: кількість непрочитаних сповіщень (context processor у notifications/views.py) #}
+        <a class="nav-link notif-bell px-3" href="{{ url_for('notifications.index') }}" title="Сповіщення">
+          🔔
+          {% if unread_notifications %}<span class="badge rounded-pill bg-danger notif-badge">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <div class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown">
+            {{ avatar(current_user, 28) }} {{ current_user.username }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url_for('users.profile_page', username=current_user.username) }}">👤 Мій профіль</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('users.edit_profile') }}">⚙️ Редагувати профіль</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('users.users_list') }}">👥 Користувачі</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('users.account') }}">🪪 Акаунт</a></li>
+            {% if current_user.is_admin %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('admin.index') }}">🛠️ Адмін-панель</a></li>
+            {% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="{{ url_for('users.logout') }}">Вихід</a></li>
+          </ul>
+        </div>
         {% else %}
-        {# гість: показуємо Реєстрація / Вхід #}
+        {# гість: Реєстрація / Вхід #}
         <a class="nav-link" href="{{ url_for('users.register') }}">Реєстрація</a>
         <a class="nav-link" href="{{ url_for('users.login') }}">Вхід</a>
         {% endif %}

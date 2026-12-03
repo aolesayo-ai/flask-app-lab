@@ -7,3 +7,8 @@ data/
 app/products/static/uploads/*
 !app/products/static/uploads/.gitkeep
 instance/
+app/posts/static/uploads/*
+!app/posts/static/uploads/.gitkeep
+app/users/static/avatars/*
+!app/users/static/avatars/.gitkeep
+.claude/

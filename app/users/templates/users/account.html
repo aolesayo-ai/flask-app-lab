@@ -26,6 +26,7 @@
                     <tr><th>Ім'я в сесії</th><td>{{ session.get('username') }}</td></tr>
                 </table>
                 <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('users.profile_page', username=current_user.username) }}" class="btn btn-primary">Мій публічний профіль</a>
                     <a href="{{ url_for('users.users_list') }}" class="btn btn-outline-primary">Усі користувачі</a>
                     <a href="{{ url_for('users.profile') }}" class="btn btn-outline-secondary">Кукі та тема</a>
                     <a href="{{ url_for('users.logout') }}" class="btn btn-danger ms-auto">Вийти</a>

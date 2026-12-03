@@ -17,6 +17,7 @@
 
     <h4>Додати кукі:</h4>
     <form method="POST" class="row g-3 mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="add_cookie">
         <div class="col-md-4">
             <label class="form-label">Ключ кукі:</label>
@@ -37,6 +38,7 @@
 
     <h4>Видалити кукі за ключем:</h4>
     <form method="POST" class="row g-3 mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="delete_cookie">
         <div class="col-md-8">
             <input type="text" class="form-control" name="delete_key" placeholder="Ключ кукі для видалення" required>
@@ -47,6 +49,7 @@
     </form>
 
     <form method="POST" class="mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="delete_all_cookies">
         <button type="submit" class="btn btn-danger">Видалити всі кукі</button>
     </form>

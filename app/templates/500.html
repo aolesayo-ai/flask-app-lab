@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}500 — Помилка сервера{% endblock %}
+{% block content %}
+<div class="text-center my-5">
+    <h1 class="display-1 fw-bold text-danger">500</h1>
+    <h2 class="mb-3">Щось пішло не так</h2>
+    <p class="lead">Ми вже записали помилку в журнал. Спробуйте ще раз трохи пізніше.</p>
+    <a href="{{ url_for('posts.all_posts') }}" class="btn btn-primary">На головну</a>
+</div>
+{% endblock %}

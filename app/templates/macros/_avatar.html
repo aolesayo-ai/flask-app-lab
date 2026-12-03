@@ -1,0 +1,24 @@
+{# ЛР10: аватарка користувача — фото або кружечок з першою літерою імені #}
+{% macro avatar(user, size=40) %}
+  {%- set url = avatar_url(user) -%}
+  {%- if url -%}
+    <img src="{{ url }}" class="avatar" style="--size: {{ size }}px" alt="{{ user.username }}">
+  {%- else -%}
+    <span class="avatar avatar-initials" style="--size: {{ size }}px">{{ user.initials if user else '?' }}</span>
+  {%- endif -%}
+{% endmacro %}
+
+{# автор поста/коментаря: аватарка + ім'я (посилання на профіль) + підпис #}
+{% macro author_line(user, subtitle='', size=40) %}
+  {% if user %}
+  <a class="sn-author" href="{{ url_for('users.profile_page', username=user.username) }}">
+    {{ avatar(user, size) }}
+    <span>
+      <span class="sn-author-name d-block">{{ user.display_name }}</span>
+      <span class="sn-meta">@{{ user.username }}{% if subtitle %} · {{ subtitle }}{% endif %}</span>
+    </span>
+  </a>
+  {% else %}
+  <span class="sn-meta">Невідомий автор{% if subtitle %} · {{ subtitle }}{% endif %}</span>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from 'macros/_render_field.html' import render_field %}
+{% from 'macros/_avatar.html' import avatar %}
+
+{% block title %}Редагування профілю{% endblock %}
+
+{% block content %}
+<div class="sn-card p-4 mx-auto" style="max-width: 680px;">
+    <h2 class="mb-3">Редагування профілю</h2>
+    <form method="POST" enctype="multipart/form-data" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="d-flex align-items-center gap-3 mb-3">
+            {{ avatar(current_user, 80) }}
+            <div class="flex-grow-1">
+                {{ render_field(form.avatar, accept='image/*') }}
+                {% if current_user.avatar %}{{ render_field(form.remove_avatar) }}{% endif %}
+            </div>
+        </div>
+        {{ render_field(form.username) }}
+        <div class="row">
+            <div class="col-md-6">{{ render_field(form.full_name) }}</div>
+            <div class="col-md-6">{{ render_field(form.location) }}</div>
+        </div>
+        {{ render_field(form.bio) }}
+        {{ render_field(form.email_notifications) }}
+        <div class="d-flex gap-2">
+            {{ form.submit(class="btn btn-primary") }}
+            <a class="btn btn-outline-secondary" href="{{ url_for('users.profile_page', username=current_user.username) }}">Скасувати</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

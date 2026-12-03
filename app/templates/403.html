@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}403 — Доступ заборонено{% endblock %}
+{% block content %}
+{# ЛР10: спроба змінити чужий пост/коментар або відкрити адмінку без прав #}
+<div class="text-center my-5">
+    <h1 class="display-1 fw-bold text-warning">403</h1>
+    <h2 class="mb-3">Доступ заборонено</h2>
+    <p class="lead">У вас немає прав на цю дію. Редагувати й видаляти публікації може лише автор або адміністратор.</p>
+    <a href="{{ url_for('posts.all_posts') }}" class="btn btn-primary">До постів</a>
+</div>
+{% endblock %}

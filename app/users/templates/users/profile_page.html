@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from 'macros/_avatar.html' import avatar %}
+{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_pagination.html' import render_pagination %}
+
+{% block title %}{{ user.display_name }}{% endblock %}
+
+{% block css %}
+<link rel="stylesheet" href="{{ url_for('posts.static', filename='css/posts.css') }}">
+{% endblock %}
+
+{% block content %}
+{# ЛР10: розширений профіль користувача #}
+<div class="sn-card mb-4">
+    <div class="profile-cover"></div>
+    <div class="px-4 pb-4">
+        <div class="profile-head d-flex flex-wrap align-items-end gap-3">
+            {{ avatar(user, 112) }}
+            <div class="flex-grow-1 pt-5">
+                <h2 class="mb-0">{{ user.display_name }}
+                    {% if user.is_admin %}<span class="badge bg-dark align-middle fs-6">адмін</span>{% endif %}</h2>
+                <div class="sn-meta">@{{ user.username }}{% if user.location %} · 📍 {{ user.location }}{% endif %}
+                    · з нами з {{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}</div>
+            </div>
+            <div class="pb-1">
+                {% if current_user.is_authenticated and current_user.id == user.id %}
+                    <a class="btn btn-outline-secondary" href="{{ url_for('users.edit_profile') }}">⚙️ Редагувати профіль</a>
+                {% elif current_user.is_authenticated %}
+                    {# ЛР10: підписка через Fetch API без перезавантаження (static/js/app.js) #}
+                    {% set following = current_user.is_following(user) %}
+                    <button class="btn follow-btn {{ 'btn-outline-secondary' if following else 'btn-primary' }}"
+                            data-username="{{ user.username }}" data-following="{{ '1' if following else '0' }}">
+                        {{ 'Ви підписані ✓' if following else '+ Підписатися' }}
+                    </button>
+                {% else %}
+                    <a class="btn btn-primary" href="{{ url_for('users.login', next=request.path) }}">+ Підписатися</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if user.bio %}<p class="mt-3 mb-0" style="white-space: pre-line;">{{ user.bio }}</p>{% endif %}
+
+        {# ЛР10: статистика активності користувача #}
+        <div class="profile-stats d-flex flex-wrap gap-4 mt-3">
+            <div><span class="num">{{ stats.posts }}</span><span class="lbl">постів</span></div>
+            <a href="{{ url_for('users.follow_list', username=user.username, kind='followers') }}">
+                <span class="num" data-followers-of="{{ user.username }}">{{ stats.followers }}</span><span class="lbl">підписників</span></a>
+            <a href="{{ url_for('users.follow_list', username=user.username, kind='following') }}">
+                <span class="num">{{ stats.following }}</span><span class="lbl">підписок</span></a>
+            <div><span class="num">{{ stats.likes }}</span><span class="lbl">лайків отримано</span></div>
+            <div><span class="num">{{ stats.comments }}</span><span class="lbl">коментарів</span></div>
+        </div>
+    </div>
+</div>
+
+<h4 class="mb-3 posts-heading">Пости {{ user.display_name }}</h4>
+{% if pagination.items %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    {% for post in pagination.items %}{{ post_card(post) }}{% endfor %}
+</div>
+{{ render_pagination(pagination, 'users.profile_page', username=user.username) }}
+{% else %}
+<div class="alert alert-info">Постів поки немає.</div>
+{% endif %}
+{% endblock %}

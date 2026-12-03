@@ -1,9 +1,15 @@
 import os
 
 from flask import Flask, flash, redirect, render_template, request
+import logging
+from logging.handlers import RotatingFileHandler
+
 from flask_bcrypt import Bcrypt          # ЛР9: хешування паролів алгоритмом bcrypt
+from flask_ckeditor import CKEditor      # ЛР10: візуальний редактор форматованого тексту
 from flask_login import LoginManager     # ЛР9: керування входом/виходом і сесією користувача
+from flask_mail import Mail              # ЛР10: електронні листи
 from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect   # ЛР10: CSRF-захист усіх POST-запитів, зокрема AJAX
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
@@ -39,6 +45,24 @@ login_manager.login_message = 'Увійдіть, щоб переглянути �
 # категорія цього повідомлення ('info' -> синій Bootstrap-алерт)
 login_manager.login_message_category = 'info'
 
+# ---------------- Лабораторна 10 ----------------
+mail = Mail()
+csrf = CSRFProtect()
+ckeditor = CKEditor()
+
+
+def _configure_logging(app):
+    """ЛР10: журнал подій у logs/app.log (ротація: до 1 МБ, 5 архівних файлів)."""
+    if app.testing:
+        return
+    os.makedirs(os.path.dirname(app.config['APP_LOG']), exist_ok=True)
+    handler = RotatingFileHandler(app.config['APP_LOG'], maxBytes=1_000_000, backupCount=5,
+                                  encoding='utf-8')
+    handler.setFormatter(logging.Formatter('%(asctime)s | %(levelname)s | %(message)s'))
+    handler.setLevel(logging.INFO)
+    app.logger.addHandler(handler)
+    app.logger.setLevel(logging.INFO)
+
 
 def create_app(config_name=None):
     """Application factory: створює застосунок для середовища config_name."""
@@ -54,6 +78,10 @@ def create_app(config_name=None):
     migrate.init_app(app, db, render_as_batch=True)
     bcrypt.init_app(app)          # ЛР9: підключаємо bcrypt до конкретного застосунку
     login_manager.init_app(app)   # ЛР9: Flask-Login тепер обробляє кожен запит (current_user тощо)
+    mail.init_app(app)            # ЛР10
+    csrf.init_app(app)            # ЛР10: кожен POST має містити CSRF-токен (форма чи заголовок X-CSRFToken)
+    ckeditor.init_app(app)        # ЛР10
+    _configure_logging(app)       # ЛР10
 
     # маршрути та блюпринти
     from .views import register_routes
@@ -73,10 +101,41 @@ def create_app(config_name=None):
     from .posts import post_bp
     app.register_blueprint(post_bp)
 
+    # ---------------- ЛР10: нові модулі ----------------
+    from .notifications import notifications_bp
+    app.register_blueprint(notifications_bp)
+
+    from .search import search_bp
+    app.register_blueprint(search_bp)
+
+    from .api import api_bp
+    app.register_blueprint(api_bp)
+
+    from .admin_panel import init_admin
+    init_admin(app)
+
+    from .cli import register_cli
+    register_cli(app)                # ЛР10: flask make-admin, flask seed-demo
+
     # обробники помилок
+    @app.errorhandler(403)
+    def forbidden(error):
+        # ЛР10: спроба змінити чужий пост/коментар або зайти в адмінку без прав
+        return render_template('403.html', title='Доступ заборонено'), 403
+
     @app.errorhandler(404)
     def page_not_found(error):
+        if request.path.startswith('/api/'):
+            # ЛР10: неіснуюча адреса API — відповідь у JSON, як і решта API
+            return {'error': {'status': 404, 'message': 'Ресурс не знайдено.'}}, 404
         return render_template('404.html', title='Сторінку не знайдено'), 404
+
+    @app.errorhandler(500)
+    def server_error(error):
+        # ЛР10: внутрішня помилка — відкочуємо незавершену транзакцію й пишемо в лог
+        db.session.rollback()
+        app.logger.exception('Внутрішня помилка сервера')
+        return render_template('500.html', title='Помилка сервера'), 500
 
     @app.errorhandler(413)
     def file_too_large(error):

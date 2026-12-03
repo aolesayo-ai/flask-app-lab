@@ -1,4 +1,6 @@
 {% extends 'base.html' %}
+{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_pagination.html' import render_pagination %}
 
 {% block title %}Пости{% endblock %}
 
@@ -7,35 +9,20 @@
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0 posts-heading">Усі пости</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="mb-0 posts-heading">{{ heading }}</h2>
+        {% if tag_name %}<a class="sn-meta" href="{{ url_for('posts.all_posts') }}">← усі пости</a>{% endif %}
+    </div>
     <a href="{{ url_for('posts.add_post') }}" class="btn btn-success">+ Add Post</a>
 </div>
 
-{% if posts %}
-<div class="row row-cols-1 row-cols-md-3 g-4">
-    {% for post in posts %}
-    <div class="col">
-        <div class="card post-card h-100">
-            {# картинка за категорією поста (news.jpg, tech.jpg...), якщо категорії немає — default.jpg #}
-            {% set img = post.category if post.category in ['news', 'publication', 'tech', 'other'] else 'default' %}
-            <img src="{{ url_for('posts.static', filename='img/' ~ img ~ '.jpg') }}" class="card-img-top post-img" alt="{{ post.category | post_category }}">
-            <div class="card-body d-flex flex-column">
-                <span class="badge post-badge mb-2">{{ post.category | post_category }}</span>
-                <h5 class="card-title">{{ post.title }}</h5>
-                <p class="card-text text-muted">{{ post.content[:100] }}{% if post.content | length > 100 %}…{% endif %}</p>
-                {# ЛР8: теги кожного поста — завантажені заздалегідь одним запитом (selectinload), тож цикл не звертається до БД #}
-                {% if post.tags %}<div class="post-tags mb-2">{% for tag in post.tags %}<span class="tag-chip tag-chip-sm">#{{ tag.name }}</span>{% endfor %}</div>{% endif %}
-                <div class="post-meta mt-auto mb-2">
-                {# ЛР8: ім'я автора з post.user — без окремого запиту, бо у views.py автори завантажені через joinedload #}
-                    {{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted }} · {{ post.user.username if post.user else 'невідомий' }}
-                </div>
-                <a href="{{ url_for('posts.detail_post', id=post.id) }}" class="btn btn-outline-primary btn-sm">Читати далі</a>
-            </div>
-        </div>
-    </div>
-    {% endfor %}
+{# ЛР10: пости поточної сторінки (pagination.items) і навігація між сторінками #}
+{% if pagination.items %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    {% for post in pagination.items %}{{ post_card(post) }}{% endfor %}
 </div>
+{{ render_pagination(pagination, 'posts.all_posts', tag=tag_name or None) }}
 {% else %}
 <div class="alert alert-info">Постів ще немає. Додайте перший!</div>
 {% endif %}

@@ -1,0 +1,8 @@
+Привіт, {{ recipient.display_name }}!
+
+{{ actor.display_name }} (@{{ actor.username }}) підписався(-лась) на ваші публікації.
+
+Профіль: {{ url_for('users.profile_page', username=actor.username, _external=True) }}
+
+Вимкнути листи можна в налаштуваннях профілю.
+— Пітон-Соцмережа

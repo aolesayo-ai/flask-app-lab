@@ -8,42 +8,64 @@
 {% endblock %}
 
 {% block content %}
-<div class="card post-card mx-auto" style="max-width: 700px;">
-    <div class="card-body">
-        <h2 class="card-title">{{ title }}</h2>
-        <form method="POST"
-              action="{{ url_for('posts.edit_post', id=post.id) if post else url_for('posts.add_post') }}"
-              novalidate>
-            {{ form.hidden_tag() }}
-            {{ render_field(form.title) }}
-            {{ render_field(form.content) }}
-            {{ render_field(form.category) }}
-            {{ render_field(form.publish_date) }}
-            {# ЛР8 п.8: випадний список авторів — варіанти завантажено з таблиці users у PostForm.__init__ #}
-            {{ render_field(form.author_id) }}
-            <div class="mb-3">
-                <span class="form-label fw-bold d-block mb-2">{{ form.tags.label.text }}</span>
-                {# ЛР8 п.11: вибір кількох тегів. Перебираємо варіанти поля tags і для кожного малюємо галочку; CSS (.tag-option) робить з них кнопки-«пігулки» #}
-                <div class="tag-picker">
-                    {% for option in form.tags %}
-                    <label class="tag-option">
-                        {# option() малює один <input type="checkbox" name="tags" value="id тегу">; якщо тег вибрано — з атрибутом checked #}
-                        {{ option() }}
-                        <span>#{{ option.label.text }}</span>
-                    </label>
-                    {% else %}
-                    <span class="text-muted">Тегів ще немає.</span>
-                    {% endfor %}
-                </div>
-                <div class="form-text">Можна вибрати кілька тегів.</div>
+<div class="sn-card p-4 mx-auto" style="max-width: 860px;">
+    <h2 class="mb-3">{{ title }}</h2>
+    {# enctype="multipart/form-data" — обов'язково, щоб форма могла надсилати файл (зображення) #}
+    <form method="POST" enctype="multipart/form-data" novalidate
+          action="{{ url_for('posts.edit_post', id=post.id) if post else url_for('posts.add_post') }}">
+        {{ form.hidden_tag() }}
+        {{ render_field(form.title) }}
+
+        {# ЛР10: візуальний редактор CKEditor #}
+        <div class="mb-3">
+            {{ form.content.label(class="form-label fw-bold") }}
+            {{ form.content() }}
+            {% for error in form.content.errors %}<div class="text-danger small mt-1">• {{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">{{ render_field(form.category) }}</div>
+            <div class="col-md-6">{{ render_field(form.publish_date) }}</div>
+        </div>
+
+        {# ЛР10: зображення поста #}
+        <div class="mb-3">
+            {% if post and post.image %}
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <img src="{{ post_image_url(post) }}" alt="" style="height: 70px; border-radius: 8px;">
+                {{ render_field(form.remove_image) }}
             </div>
-            {{ render_field(form.enabled) }}
-            <div class="d-flex gap-2">
-                {{ form.submit(class="btn btn-primary") }}
-                <a href="{{ url_for('posts.detail_post', id=post.id) if post else url_for('posts.all_posts') }}"
-                   class="btn btn-outline-secondary">Скасувати</a>
+            {% endif %}
+            {{ render_field(form.image, accept='image/*') }}
+        </div>
+
+        {# ЛР8: теги галочками + ЛР10: нові теги через кому #}
+        <div class="mb-3">
+            <span class="form-label fw-bold d-block mb-2">{{ form.tags.label.text }}</span>
+            <div class="tag-picker">
+                {% for option in form.tags %}
+                <label class="tag-option">{{ option() }}<span>#{{ option.label.text }}</span></label>
+                {% else %}
+                <span class="text-muted">Тегів ще немає — створіть нові нижче.</span>
+                {% endfor %}
             </div>
-        </form>
-    </div>
+        </div>
+        {{ render_field(form.new_tags, placeholder='наприклад: flask, python, навчання') }}
+        {{ render_field(form.enabled) }}
+
+        <div class="d-flex gap-2">
+            {{ form.submit(class="btn btn-primary") }}
+            <a href="{{ url_for('posts.detail_post', id=post.id) if post else url_for('posts.all_posts') }}"
+               class="btn btn-outline-secondary">Скасувати</a>
+        </div>
+    </form>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{# ЛР10: підключаємо CKEditor з CDN і перетворюємо поле content на візуальний редактор #}
+{{ ckeditor.load() }}
+{# прибираємо кнопки, які не потрібні або небезпечні: вставка <img> (для картинок є окреме
+   безпечне завантаження), режим HTML-коду, якорі, онлайн-перевірка орфографії #}
+{{ ckeditor.config(name='content', custom_config="removeButtons: 'Image,Source,Anchor,Scayt,PasteFromWord,SpecialChar,Maximize', disableNativeSpellChecker: false") }}
 {% endblock %}

@@ -1,0 +1,26 @@
+{# ЛР10: навігація пагінації. pagination — результат db.paginate(), endpoint — куди вести,
+   kwargs — додаткові параметри адреси (наприклад q і type для пошуку) #}
+{% macro render_pagination(pagination, endpoint) %}
+  {% if pagination and pagination.pages > 1 %}
+  <nav aria-label="Сторінки" class="mt-4">
+    <ul class="pagination justify-content-center flex-wrap">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for(endpoint, page=pagination.prev_num, **kwargs) if pagination.has_prev else '#' }}">‹ Назад</a>
+      </li>
+      {% for page in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+        {% if page %}
+          <li class="page-item {% if page == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for(endpoint, page=page, **kwargs) }}">{{ page }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for(endpoint, page=pagination.next_num, **kwargs) if pagination.has_next else '#' }}">Далі ›</a>
+      </li>
+    </ul>
+    <p class="text-center sn-meta mb-0">Сторінка {{ pagination.page }} з {{ pagination.pages }} · усього {{ pagination.total }}</p>
+  </nav>
+  {% endif %}
+{% endmacro %}

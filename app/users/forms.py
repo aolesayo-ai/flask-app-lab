@@ -1,5 +1,6 @@
 from flask_wtf import FlaskForm   # базова форма з CSRF-захистом (прихований токен)
-from wtforms import BooleanField, PasswordField, StringField, SubmitField
+from flask_wtf.file import FileAllowed, FileField, FileSize   # ЛР10: завантаження аватарки
+from wtforms import BooleanField, PasswordField, StringField, SubmitField, TextAreaField
 # ЛР9: валідатори для реєстрації та входу:
 #   DataRequired — поле не може бути порожнім
 #   Email        — перевіряє формат пошти (потрібен пакет email-validator)
@@ -7,7 +8,7 @@ from wtforms import BooleanField, PasswordField, StringField, SubmitField
 #   Length       — обмеження довжини
 #   Regexp       — перевірка регулярним виразом
 #   ValidationError — виняток, яким власні перевірки повідомляють про помилку
-from wtforms.validators import DataRequired, Email, EqualTo, Length, Regexp, ValidationError
+from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, Regexp, ValidationError
 
 from app import db
 
@@ -64,3 +65,34 @@ class LoginForm(FlaskForm):
     # і користувач лишається в системі навіть після закриття браузера
     remember = BooleanField("Запам'ятати мене")
     submit = SubmitField('Увійти')
+
+
+# ---------------- ЛР10: редагування профілю ----------------
+class EditProfileForm(FlaskForm):
+    username = StringField('Ім\'я користувача', validators=[
+        DataRequired(message="Це поле обов'язкове"),
+        Length(min=4, max=14, message='Ім\'я має бути довжиною від 4 до 14 символів'),
+        Regexp(r'^[A-Za-z][A-Za-z0-9_.]*$',
+               message='Ім\'я починається з літери й містить лише латинські літери, цифри, крапки або _'),
+    ])
+    full_name = StringField('Повне ім\'я', validators=[Optional(), Length(max=100)])
+    location = StringField('Місто', validators=[Optional(), Length(max=100)])
+    bio = TextAreaField('Про себе', validators=[Optional(), Length(max=500, message='До 500 символів')],
+                        render_kw={'rows': 4})
+    avatar = FileField('Аватарка (JPG, PNG, WEBP, до 2 МБ)', validators=[
+        FileAllowed(['jpg', 'jpeg', 'png', 'webp'], 'Дозволені лише JPG, PNG, WEBP'),
+        FileSize(max_size=2 * 1024 * 1024, message='Файл більший за 2 МБ'),
+    ])
+    remove_avatar = BooleanField('Видалити поточну аватарку')
+    email_notifications = BooleanField('Надсилати листи про нових підписників і коментарі')
+    submit = SubmitField('Зберегти')
+
+    def __init__(self, original_user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.original_user = original_user
+
+    def validate_username(self, field):
+        # нове ім'я не повинно збігатися з чужим (своє можна лишити)
+        if field.data != self.original_user.username and db.session.scalar(
+                db.select(User).where(User.username == field.data)):
+            raise ValidationError('Користувач із таким іменем вже існує.')

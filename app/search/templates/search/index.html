@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_pagination.html' import render_pagination %}
+{% from 'macros/_avatar.html' import avatar %}
+
+{% block title %}Пошук{% endblock %}
+
+{% block css %}
+<link rel="stylesheet" href="{{ url_for('posts.static', filename='css/posts.css') }}">
+{% endblock %}
+
+{% block content %}
+{# ЛР10: пошук користувачів і публікацій з пагінацією результатів #}
+<div class="sn-card p-4 mb-4">
+    <h2 class="mb-3">Пошук</h2>
+    <form method="get" action="{{ url_for('search.index') }}" class="d-flex gap-2">
+        <input type="hidden" name="type" value="{{ kind }}">
+        <input class="form-control form-control-lg" type="search" name="q" value="{{ query }}"
+               placeholder="Заголовок, текст, #тег або ім'я користувача…" autofocus>
+        <button class="btn btn-primary btn-lg" type="submit">Знайти</button>
+    </form>
+    {% if query %}
+    <ul class="nav nav-pills mt-3">
+        <li class="nav-item"><a class="nav-link {% if kind == 'posts' %}active{% endif %}"
+            href="{{ url_for('search.index', q=query, type='posts') }}">Пости <span class="badge bg-light text-dark">{{ counts.posts }}</span></a></li>
+        <li class="nav-item"><a class="nav-link {% if kind == 'users' %}active{% endif %}"
+            href="{{ url_for('search.index', q=query, type='users') }}">Користувачі <span class="badge bg-light text-dark">{{ counts.users }}</span></a></li>
+    </ul>
+    {% endif %}
+</div>
+
+{% if not query %}
+    <p class="text-muted">Введіть запит, щоб знайти пости або людей.</p>
+{% elif not pagination.items %}
+    <div class="alert alert-info">За запитом «{{ query }}» нічого не знайдено.</div>
+{% elif kind == 'posts' %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        {% for post in pagination.items %}{{ post_card(post) }}{% endfor %}
+    </div>
+    {{ render_pagination(pagination, 'search.index', q=query, type=kind) }}
+{% else %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        {% for user in pagination.items %}
+        <div class="col">
+            <a class="sn-card p-3 d-flex align-items-center gap-3 text-reset text-decoration-none h-100"
+               href="{{ url_for('users.profile_page', username=user.username) }}">
+                {{ avatar(user, 52) }}
+                <div>
+                    <div class="fw-semibold">{{ user.display_name }}</div>
+                    <div class="sn-meta">@{{ user.username }} · {{ user.followers | length }} підписників</div>
+                    {% if user.bio %}<div class="small text-muted">{{ user.bio[:80] }}{% if user.bio | length > 80 %}…{% endif %}</div>{% endif %}
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    {{ render_pagination(pagination, 'search.index', q=query, type=kind) }}
+{% endif %}
+{% endblock %}

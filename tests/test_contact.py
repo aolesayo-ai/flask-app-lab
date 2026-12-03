@@ -72,7 +72,8 @@ class ContactFormTestCase(unittest.TestCase):
         html = self.client.get("/contact").get_data(as_text=True)
         self.assertIn('name="csrf_token"', html)
         response = self.client.post("/contact", data=VALID)
-        self.assertEqual(response.status_code, 200)  # форма не пройшла валідацію
+        # ЛР10: глобальний CSRFProtect відхиляє запит без токена ще до форми — 400 Bad Request
+        self.assertEqual(response.status_code, 400)
         self.assertIn("CSRF", response.get_data(as_text=True))
         self.assertFalse(os.path.exists(app.config["CONTACT_LOG"]))
 
