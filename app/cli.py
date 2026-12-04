@@ -41,7 +41,7 @@ def register_cli(app):
             return user
 
         olesia = get_user('olesia', 'olesia@example.com', 'olesia123', full_name='Олеся Андрієнко',
-                          location='Івано-Франківськ', bio='Студентка-програмістка. Пишу про Flask, Python і бази даних 🐍')
+                          location='Івано-Франківськ', bio='Студентка-програмістка. Пишу про Flask, Python і бази даних 💻')
         olesia.role = ROLE_ADMIN
         andrii = get_user('andrii', 'andrii@example.com', 'andrii123', full_name='Андрій Коваль',
                           location='Львів', bio='Бекенд-розробник. Люблю SQL та чистий код.')

@@ -30,6 +30,13 @@
 }
 
 /* ---------- навігація ---------- */
+.brand-logo {
+    width: 34px; height: 34px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #6366f1, #a855f7);
+    color: #fff; font-size: 1rem;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.45);
+}
 .navbar .nav-link { white-space: nowrap; }
 .navbar .nav-search { width: 190px; }
 @media (max-width: 1199px) { .navbar .nav-search { width: 100%; } }

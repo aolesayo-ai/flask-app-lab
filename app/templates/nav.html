@@ -1,8 +1,10 @@
 {% from 'macros/_avatar.html' import avatar %}
 <nav class="navbar navbar-expand-xl navbar-dark bg-dark">
   <div class="container">
-    <a class="navbar-brand fw-bold" href="{{ url_for('posts.feed') if current_user.is_authenticated else url_for('posts.all_posts') }}">
-      🐍 Пітон-Соцмережа
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('posts.feed') if current_user.is_authenticated else url_for('posts.all_posts') }}">
+      {# логотип: іконка «повідомлення» з Font Awesome (емодзі 🐍 на Windows малюється некоректно) #}
+      <span class="brand-logo"><i class="fas fa-comments"></i></span>
+      Пітон-Соцмережа
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
       <span class="navbar-toggler-icon"></span>
