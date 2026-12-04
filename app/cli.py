@@ -105,4 +105,37 @@ def register_cli(app):
                     db.session.add(Comment(body='Дякую! Так, приклад з тестами буде в наступному пості 😉',
                                            post=post, user=post.user, parent=comment))
         db.session.commit()
-        click.echo(f'Готово: {len(users)} користувачів, {len(posts)} постів, підписки, лайки й коментарі.')
+        # ---------- додаткові розширення ----------
+        from app.messages.models import Message
+        from app.moderation.models import Report
+
+        # налаштування «один до одного» для кожного користувача
+        for user in users:
+            user.get_settings()
+        maria.settings.show_email = True
+
+        # закладки (обране)
+        for post in posts[:3]:
+            if post not in olesia.saved_posts and post.user_id != olesia.id:
+                olesia.saved_posts.append(post)
+
+        # особисте листування
+        if not db.session.scalar(db.select(db.func.count(Message.id))):
+            dialog = [
+                (andrii, olesia, 'Привіт! Бачив твій пост про міграції — дуже допоміг 🙌'),
+                (olesia, andrii, 'Дякую! Радий, що знадобилось 😊'),
+                (andrii, olesia, 'Підкажеш, як ти зробила пагінацію у стрічці?'),
+                (maria, olesia, 'Олесю, можна твій конспект з Flask-Login?'),
+            ]
+            for sender, recipient, body in dialog:
+                db.session.add(Message(sender=sender, recipient=recipient, body=body,
+                                       is_read=recipient is not olesia))
+
+        # одна скарга для демонстрації модерації
+        if not db.session.scalar(db.select(db.func.count(Report.id))) and posts:
+            target = next((p for p in posts if p.user_id == ivan.id), posts[-1])
+            db.session.add(Report(reporter=tester, post=target, reason='spam',
+                                  details='Схоже на рекламу (демо-скарга)'))
+        db.session.commit()
+        click.echo(f'Готово: {len(users)} користувачів, {len(posts)} постів, підписки, лайки, коментарі, '
+                   'повідомлення, закладки та демо-скарга.')

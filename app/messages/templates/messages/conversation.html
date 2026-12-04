@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from 'macros/_avatar.html' import avatar %}
+
+{% block title %}Чат з {{ partner.username }}{% endblock %}
+
+{% block content %}
+{# ЛР10: чат. Нові повідомлення співрозмовника з'являються миттєво через WebSocket (static/js/app.js) #}
+<div class="sn-card mx-auto d-flex flex-column chat-box" style="max-width: 760px;"
+     data-chat-partner="{{ partner.username }}" data-partner-id="{{ partner.id }}" data-me="{{ current_user.username }}">
+    <div class="d-flex align-items-center gap-3 p-3 border-bottom">
+        <a href="{{ url_for('messages.inbox') }}" class="btn btn-sm btn-outline-secondary">←</a>
+        <a href="{{ url_for('users.profile_page', username=partner.username) }}">{{ avatar(partner, 42) }}</a>
+        <div>
+            <div class="fw-semibold">{{ partner.display_name }}</div>
+            <div class="sn-meta" id="typing-indicator">@{{ partner.username }}</div>
+        </div>
+        <span class="ms-auto badge bg-success d-none" id="live-badge" title="З'єднання в реальному часі активне">● онлайн-оновлення</span>
+    </div>
+
+    <div class="chat-messages p-3" id="chat-messages">
+        {% for msg in history %}
+        <div class="chat-msg {{ 'mine' if msg.sender_id == current_user.id else 'theirs' }}">
+            <div class="chat-bubble">{{ msg.body }}</div>
+            <div class="chat-time">{{ msg.created_at.strftime('%d.%m.%Y %H:%M') if msg.created_at }}</div>
+        </div>
+        {% else %}
+        <p class="text-center text-muted my-4" id="chat-empty">Напишіть перше повідомлення 👋</p>
+        {% endfor %}
+        <div id="bottom"></div>
+    </div>
+
+    <div class="p-3 border-top">
+        {% if can_write %}
+        <form method="POST" id="chat-form" class="d-flex gap-2" novalidate>
+            {{ form.hidden_tag() }}
+            {{ form.body(class='form-control', id='chat-input') }}
+            <button type="submit" class="btn btn-primary px-4"><i class="fas fa-paper-plane"></i></button>
+        </form>
+        {% else %}
+        <p class="text-muted mb-0 small">🔒 {{ partner.display_name }} приймає повідомлення лише від людей, на яких підписаний(-на).</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

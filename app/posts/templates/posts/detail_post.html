@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'macros/_avatar.html' import avatar, author_line %}
-{% from 'macros/_post_card.html' import like_button with context %}
+{% from 'macros/_post_card.html' import like_button, bookmark_button, mini_post with context %}
 
 {% block title %}{{ post.title }}{% endblock %}
 
@@ -25,6 +25,9 @@
             {{ delete_form.hidden_tag() }}
             <button type="submit" class="btn btn-link btn-sm text-danger p-0 text-decoration-none">🗑 Видалити</button>
         </form>
+        {% endif %}
+        {% if current_user.is_authenticated and current_user.id != comment.user_id %}
+        <a href="{{ url_for('moderation.report_comment', id=comment.id) }}" class="text-decoration-none text-muted">🚩 Поскаржитись</a>
         {% endif %}
         {% if comment.updated_at %}<span class="sn-meta">(змінено)</span>{% endif %}
     </div>
@@ -70,6 +73,11 @@
         <div class="d-flex flex-wrap align-items-center gap-3">
             {{ like_button(post) }}
             <a class="stat-pill" href="#comments">💬 {{ post.comments | length }}</a>
+            {% if current_user.is_authenticated %}{{ bookmark_button(post) }}{% endif %}
+            {# ЛР10: скарга на пост (модерація) — не на власний #}
+            {% if current_user.is_authenticated and current_user.id != post.user_id %}
+            <a class="stat-pill" href="{{ url_for('moderation.report_post', id=post.id) }}" title="Поскаржитись"><i class="far fa-flag"></i></a>
+            {% endif %}
             {% if post.updated_at %}<span class="sn-meta">оновлено {{ post.updated_at.strftime('%d.%m.%Y %H:%M') }}</span>{% endif %}
             <div class="ms-auto d-flex gap-2">
                 {% if current_user.is_authenticated and current_user.can_modify(post) %}
@@ -103,5 +111,15 @@
             <p class="sn-meta mb-0">Коментарів ще немає. Будьте першими!</p>
         {% endfor %}
     </section>
+
+    {# ЛР10: рекомендації — схожі пости (спільні теги, та сама категорія) #}
+    {% if related %}
+    <section class="sn-card p-4 mt-4">
+        <h5 class="mb-3">📚 Схожі пости</h5>
+        <div class="row row-cols-1 row-cols-md-3 g-2">
+            {% for item in related %}<div class="col">{{ mini_post(item) }}</div>{% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </div>
 {% endblock %}

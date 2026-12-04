@@ -125,3 +125,38 @@
 
 /* темна тема (кукі theme=dark з ЛР4): картки лишаються світлими й читабельними */
 body.bg-dark .sn-card { background: #f8fafc; }
+
+/* ---------- ЛР10: обране ---------- */
+.bookmark-btn {
+    border: 1px solid var(--sn-border); background: #fff; border-radius: 999px;
+    padding: 4px 10px; color: var(--sn-muted); transition: all 0.15s ease;
+}
+.bookmark-btn:hover, .bookmark-btn.saved { color: #d97706; border-color: #fcd34d; background: #fffbeb; }
+
+/* ---------- ЛР10: чат ---------- */
+.chat-box { height: calc(100vh - 220px); min-height: 460px; }
+.chat-messages { flex: 1; overflow-y: auto; background: #f8fafc; }
+.chat-msg { display: flex; flex-direction: column; margin-bottom: 10px; }
+.chat-msg.mine { align-items: flex-end; }
+.chat-msg.theirs { align-items: flex-start; }
+.chat-bubble {
+    max-width: 75%; padding: 8px 14px; border-radius: 18px; white-space: pre-line; word-wrap: break-word;
+}
+.chat-msg.mine .chat-bubble { background: var(--sn-primary); color: #fff; border-bottom-right-radius: 4px; }
+.chat-msg.theirs .chat-bubble { background: #fff; border: 1px solid var(--sn-border); border-bottom-left-radius: 4px; }
+.chat-time { font-size: 0.72rem; color: var(--sn-muted); margin-top: 2px; }
+
+/* ---------- ЛР10: спливаючі повідомлення в реальному часі ---------- */
+.live-toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 2000; max-width: 340px;
+    background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 12px;
+    text-decoration: none; opacity: 0; transform: translateY(12px); transition: all 0.3s ease;
+}
+.live-toast:hover { color: #fff; background: #1e293b; }
+.live-toast.show { opacity: 1; transform: translateY(0); }
+
+/* ---------- ЛР10: рекомендації ---------- */
+.mini-post { display: flex; gap: 10px; text-decoration: none; color: inherit; padding: 6px 0; }
+.mini-post img { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.mini-post:hover .mini-title { text-decoration: underline; }
+.mini-title { font-size: 0.88rem; font-weight: 600; line-height: 1.2; }

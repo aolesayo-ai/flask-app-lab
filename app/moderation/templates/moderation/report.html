@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Скарга{% endblock %}
+
+{% block content %}
+{# ЛР10: форма скарги на пост або коментар #}
+<div class="sn-card p-4 mx-auto" style="max-width: 620px;">
+    <h3 class="mb-2"><i class="fas fa-flag text-danger"></i> Поскаржитись</h3>
+    <p class="text-muted">
+        {% if post %}На пост «{{ post.title }}» (автор @{{ post.user.username if post.user else '—' }})
+        {% else %}На коментар @{{ comment.user.username }}: «{{ comment.body[:120] }}»{% endif %}
+    </p>
+    <form method="POST" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+            <span class="form-label fw-bold d-block mb-2">{{ form.reason.label.text }}</span>
+            {% for option in form.reason %}
+            <div class="form-check">
+                {{ option(class='form-check-input') }} {{ option.label(class='form-check-label') }}
+            </div>
+            {% endfor %}
+            {% for error in form.reason.errors %}<div class="text-danger small">• {{ error }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+            {{ form.details.label(class='form-label fw-bold') }}
+            {{ form.details(class='form-control') }}
+        </div>
+        <div class="d-flex gap-2">
+            {{ form.submit(class='btn btn-danger') }}
+            <a href="{{ back }}" class="btn btn-outline-secondary">Скасувати</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

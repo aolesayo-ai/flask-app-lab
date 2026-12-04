@@ -1,6 +1,6 @@
 from flask_wtf import FlaskForm   # базова форма з CSRF-захистом (прихований токен)
 from flask_wtf.file import FileAllowed, FileField, FileSize   # ЛР10: завантаження аватарки
-from wtforms import BooleanField, PasswordField, StringField, SubmitField, TextAreaField
+from wtforms import BooleanField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
 # ЛР9: валідатори для реєстрації та входу:
 #   DataRequired — поле не може бути порожнім
 #   Email        — перевіряє формат пошти (потрібен пакет email-validator)
@@ -85,6 +85,16 @@ class EditProfileForm(FlaskForm):
     ])
     remove_avatar = BooleanField('Видалити поточну аватарку')
     email_notifications = BooleanField('Надсилати листи про нових підписників і коментарі')
+
+    # ЛР10: налаштування приватності — зберігаються в окремій таблиці user_settings («один до одного»)
+    messages_from = SelectField('Хто може писати мені особисті повідомлення', choices=[
+        ('everyone', 'Усі користувачі'),
+        ('following', 'Лише ті, на кого я підписаний(-на)'),
+        ('nobody', 'Ніхто'),
+    ])
+    email_on_message = BooleanField('Надсилати лист про нове особисте повідомлення')
+    show_email = BooleanField('Показувати мій email у профілі')
+    show_liked_posts = BooleanField('Показувати вподобані пости в профілі')
     submit = SubmitField('Зберегти')
 
     def __init__(self, original_user, *args, **kwargs):

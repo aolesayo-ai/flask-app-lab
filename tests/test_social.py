@@ -102,9 +102,10 @@ class SocialTestCase(unittest.TestCase):
         db.session.commit()
         self.login_as(self.olesia)
         html = self.text(self.client.get('/post/feed'))
-        self.assertIn('Пост Андрія', html)
-        self.assertIn('Мій пост', html)
-        self.assertNotIn('Пост Марії', html)
+        main_column = html[:html.index('Кого почитати')]   # бічний блок «Популярне» може містити інші пости
+        self.assertIn('Пост Андрія', main_column)
+        self.assertIn('Мій пост', main_column)
+        self.assertNotIn('Пост Марії', main_column)
 
     def test_feed_requires_login(self):
         self.assertEqual(self.client.get('/post/feed').status_code, 302)
@@ -256,7 +257,8 @@ class SocialTestCase(unittest.TestCase):
         self.login_as(self.olesia)
         response = self.client.post('/users/edit-profile', data={
             'username': 'olesia', 'full_name': 'Олеся Андрієнко', 'location': 'Франківськ',
-            'bio': 'Пишу на Flask', 'email_notifications': 'y', 'avatar': (png_bytes((400, 300)), 'me.png'),
+            'bio': 'Пишу на Flask', 'email_notifications': 'y', 'messages_from': 'everyone',
+            'avatar': (png_bytes((400, 300)), 'me.png'),
         }, content_type='multipart/form-data')
         self.assertEqual(response.status_code, 302)
         db.session.refresh(self.olesia)

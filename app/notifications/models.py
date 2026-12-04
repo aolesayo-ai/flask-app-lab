@@ -11,8 +11,9 @@ KIND_FOLLOW = 'follow'     # на вас підписались
 KIND_COMMENT = 'comment'   # коментар до вашого поста
 KIND_REPLY = 'reply'       # відповідь на ваш коментар
 KIND_LIKE = 'like'         # лайк вашого поста
+KIND_REPORT = 'report'     # нова скарга (для адміністраторів)
 
-KIND_ICONS = {KIND_FOLLOW: '👤', KIND_COMMENT: '💬', KIND_REPLY: '↩️', KIND_LIKE: '❤️'}
+KIND_ICONS = {KIND_FOLLOW: '👤', KIND_COMMENT: '💬', KIND_REPLY: '↩️', KIND_LIKE: '❤️', KIND_REPORT: '🚩'}
 
 
 class Notification(db.Model):
@@ -56,6 +57,14 @@ def notify(recipient, actor, kind, message, link=None, email_template=None, **em
         return None
     note = Notification(recipient=recipient, actor=actor, kind=kind, message=message, link=link)
     db.session.add(note)
+    db.session.flush()   # отримати id сповіщення
+
+    # ЛР10: реальний час — дзвіночок отримувача оновлюється миттєво, без перезавантаження сторінки
+    from app.realtime import push
+    unread = db.session.scalar(db.select(db.func.count(Notification.id)).where(
+        Notification.recipient_id == recipient.id, Notification.is_read.is_(False))) or 0
+    push(recipient.id, 'notification', {**note.to_dict(), 'icon': note.icon, 'unread': unread,
+                                        'open_url': url_for('notifications.open_one', id=note.id)})
 
     if email_template and recipient.email_notifications:
         from app.utils.email import send_email

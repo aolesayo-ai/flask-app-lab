@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_post_card.html' import post_card, mini_post with context %}
 {% from 'macros/_pagination.html' import render_pagination %}
 {% from 'macros/_avatar.html' import avatar %}
 
@@ -48,6 +48,14 @@
             <p class="sn-meta mb-0">Ви вже підписані на всіх 🎉</p>
             {% endfor %}
         </div>
+
+        {# ЛР10: рекомендації публікацій — найпопулярніше за 30 днів #}
+        {% if popular %}
+        <div class="sn-card p-3 mt-3">
+            <h6 class="mb-2">🔥 Популярне</h6>
+            {% for post in popular %}{{ mini_post(post) }}{% endfor %}
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

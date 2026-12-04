@@ -5,9 +5,11 @@
 """
 from datetime import datetime, timedelta
 
-from flask import redirect, request, url_for
+from flask import flash, redirect, request, url_for
 from flask_admin import Admin, AdminIndexView, expose
+from flask_admin.actions import action
 from flask_admin.contrib.sqla import ModelView
+from flask_admin.model import typefmt
 from flask_admin.theme import Bootstrap4Theme
 from flask_login import current_user
 from markupsafe import Markup
@@ -15,6 +17,8 @@ from werkzeug.exceptions import abort
 from wtforms import SelectField
 
 from app import db
+from app.messages.models import Message
+from app.moderation.models import STATUS_LABELS, STATUS_NEW, STATUS_REJECTED, STATUS_RESOLVED, Report
 from app.notifications.models import Notification
 from app.posts.models import CATEGORIES, Comment, Post, Tag, post_likes
 from app.users.models import ROLE_ADMIN, ROLE_USER, User, followers
@@ -42,6 +46,8 @@ class DashboardView(SecureMixin, AdminIndexView):
         stats = {
             'users': count(User), 'posts': count(Post), 'comments': count(Comment),
             'likes': count(post_likes), 'follows': count(followers), 'tags': count(Tag),
+            'messages': count(Message),
+            'reports_new': db.session.scalar(db.select(db.func.count(Report.id)).where(Report.status == STATUS_NEW)),
         }
         # пости за категоріями (для кругової діаграми)
         by_category = dict(db.session.execute(
@@ -65,9 +71,15 @@ class DashboardView(SecureMixin, AdminIndexView):
             top_authors=top_authors)
 
 
+def _format_datetime(view, value, *args):
+    return value.strftime('%d.%m.%Y %H:%M')
+
+
 class SecureModelView(SecureMixin, ModelView):
     page_size = 20
     can_view_details = True
+    # дати показуємо як 04.12.2026 10:43 (без секунд і мікросекунд)
+    column_type_formatters = {**typefmt.BASE_FORMATTERS, datetime: _format_datetime}
 
 
 class UserAdmin(SecureModelView):
@@ -116,6 +128,57 @@ class TagAdmin(SecureModelView):
     form_columns = ('name',)
 
 
+class ReportAdmin(SecureModelView):
+    """ЛР10: модерація — розгляд скарг користувачів."""
+    column_list = ('id', 'created_at', 'reporter', 'target', 'reason', 'details', 'status', 'resolved_by')
+    column_labels = {'created_at': 'Дата', 'reporter': 'Скаржник', 'target': 'На що скарга',
+                     'reason': 'Причина', 'details': 'Подробиці', 'status': 'Статус', 'resolved_by': 'Розглянув'}
+    column_filters = ('status', 'reason')
+    column_default_sort = ('created_at', True)
+    can_create = False
+    can_edit = False
+    column_formatters = {
+        'target': lambda v, c, m, p: Markup(
+            f'<a href="{url_for("posts.detail_post", id=(m.post_id or m.comment.post_id))}" target="_blank">'
+            f'{Markup.escape(m.target_label)}</a>') if (m.post or m.comment) else m.target_label,
+        'reason': lambda v, c, m, p: m.reason_label,
+        'status': lambda v, c, m, p: Markup(
+            f'<span class="badge badge-{ {"new": "warning", "resolved": "success", "rejected": "secondary"}.get(m.status, "light") }">'
+            f'{STATUS_LABELS.get(m.status, m.status)}</span>'),
+    }
+
+    def _resolve(self, ids, status, hide):
+        reports = db.session.scalars(db.select(Report).where(Report.id.in_([int(i) for i in ids]))).all()
+        for report in reports:
+            if hide:
+                if report.post is not None:
+                    report.post.is_active = False          # пост ховаємо (автор і адмін його бачать)
+                elif report.comment is not None:
+                    db.session.delete(report.comment)      # коментар видаляємо
+            report.status = status
+            report.resolved_by = current_user
+            report.resolved_at = datetime.utcnow()
+        db.session.commit()
+        return len(reports)
+
+    @action('hide', 'Приховати контент і задовольнити', 'Приховати пост / видалити коментар за вибраними скаргами?')
+    def action_hide(self, ids):
+        flash(f'Опрацьовано скарг: {self._resolve(ids, STATUS_RESOLVED, hide=True)}. Контент приховано.', 'success')
+
+    @action('reject', 'Відхилити скаргу', 'Позначити вибрані скарги як безпідставні?')
+    def action_reject(self, ids):
+        flash(f'Відхилено скарг: {self._resolve(ids, STATUS_REJECTED, hide=False)}.', 'info')
+
+
+class MessageAdmin(SecureModelView):
+    """ЛР10: перегляд особистих повідомлень (модерація)."""
+    column_list = ('id', 'created_at', 'sender', 'recipient', 'body', 'is_read')
+    column_searchable_list = ('body',)
+    column_default_sort = ('created_at', True)
+    can_create = False
+    can_edit = False
+
+
 class NotificationAdmin(SecureModelView):
     column_list = ('id', 'recipient', 'kind', 'message', 'is_read', 'created_at')
     column_filters = ('kind', 'is_read')
@@ -132,6 +195,8 @@ def init_admin(app):
     admin.add_view(PostAdmin(Post, db.session, name='Пости', endpoint='admin_posts'))
     admin.add_view(CommentAdmin(Comment, db.session, name='Коментарі', endpoint='admin_comments'))
     admin.add_view(TagAdmin(Tag, db.session, name='Теги', endpoint='admin_tags'))
+    admin.add_view(ReportAdmin(Report, db.session, name='Скарги', endpoint='admin_reports'))
+    admin.add_view(MessageAdmin(Message, db.session, name='Повідомлення', endpoint='admin_messages'))
     admin.add_view(NotificationAdmin(Notification, db.session, name='Сповіщення',
                                      endpoint='admin_notifications'))
     return admin

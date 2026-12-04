@@ -48,6 +48,8 @@ class Post(db.Model):
         back_populates='post', cascade='all, delete-orphan', order_by='Comment.created_at')
     # хто лайкнув пост (через таблицю post_likes)
     liked_by: Mapped[list['User']] = relationship(secondary=post_likes, back_populates='liked_posts')
+    # хто зберіг пост в обране (через таблицю bookmarks)
+    saved_by: Mapped[list['User']] = relationship(secondary='bookmarks', back_populates='saved_posts')
 
     # ---------- допоміжне ----------
     @property
@@ -57,6 +59,9 @@ class Post(db.Model):
     def is_liked_by(self, user) -> bool:
         return bool(user and user.is_authenticated and user in self.liked_by)
 
+    def is_saved_by(self, user) -> bool:
+        return bool(user and user.is_authenticated and user in self.saved_by)
+
     @property
     def excerpt(self) -> str:
         """Короткий текст для картки: HTML -> звичайний текст, перші 160 символів."""
@@ -65,6 +70,9 @@ class Post(db.Model):
 
     def __repr__(self):
         return f'<Post id={self.id} title={self.title!r} category={self.category}>'
+
+    def __str__(self):
+        return self.title
 
 
 # ================= ЛР8: асоціативна таблиця Post <-> Tag =================
@@ -84,6 +92,9 @@ class Tag(db.Model):
 
     def __repr__(self):
         return f'<Tag {self.name}>'
+
+    def __str__(self):
+        return self.name
 
 
 # ================= ЛР10: коментарі з відповідями (вкладені коментарі) =================
@@ -110,3 +121,6 @@ class Comment(db.Model):
 
     def __repr__(self):
         return f'<Comment {self.id} by user {self.user_id} on post {self.post_id}>'
+
+    def __str__(self):
+        return self.body[:50]

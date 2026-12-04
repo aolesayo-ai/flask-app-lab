@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'macros/_avatar.html' import avatar %}
-{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_post_card.html' import post_card, mini_post with context %}
 {% from 'macros/_pagination.html' import render_pagination %}
 
 {% block title %}{{ user.display_name }}{% endblock %}
@@ -20,7 +20,8 @@
                 <h2 class="mb-0">{{ user.display_name }}
                     {% if user.is_admin %}<span class="badge bg-dark align-middle fs-6">адмін</span>{% endif %}</h2>
                 <div class="sn-meta">@{{ user.username }}{% if user.location %} · 📍 {{ user.location }}{% endif %}
-                    · з нами з {{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}</div>
+                    · з нами з {{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}
+                    {% if show_email %} · ✉️ {{ user.email }}{% endif %}</div>
             </div>
             <div class="pb-1">
                 {% if current_user.is_authenticated and current_user.id == user.id %}
@@ -32,6 +33,10 @@
                             data-username="{{ user.username }}" data-following="{{ '1' if following else '0' }}">
                         {{ 'Ви підписані ✓' if following else '+ Підписатися' }}
                     </button>
+                    {# ЛР10: особисте повідомлення (якщо налаштування приватності дозволяють) #}
+                    {% if can_message %}
+                    <a class="btn btn-outline-primary" href="{{ url_for('messages.conversation', username=user.username) }}">✉️ Написати</a>
+                    {% endif %}
                 {% else %}
                     <a class="btn btn-primary" href="{{ url_for('users.login', next=request.path) }}">+ Підписатися</a>
                 {% endif %}
@@ -52,6 +57,16 @@
         </div>
     </div>
 </div>
+
+{# ЛР10: вподобані пости (показуються, якщо користувач дозволив у налаштуваннях) #}
+{% if liked %}
+<div class="sn-card p-3 mb-4">
+    <h6 class="mb-2">❤️ Вподобане</h6>
+    <div class="row row-cols-1 row-cols-md-3 g-2">
+        {% for item in liked %}<div class="col">{{ mini_post(item) }}</div>{% endfor %}
+    </div>
+</div>
+{% endif %}
 
 <h4 class="mb-3 posts-heading">Пости {{ user.display_name }}</h4>
 {% if pagination.items %}

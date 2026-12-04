@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'macros/_post_card.html' import post_card with context %}
+{% from 'macros/_pagination.html' import render_pagination %}
+
+{% block title %}Збережене{% endblock %}
+
+{% block css %}
+<link rel="stylesheet" href="{{ url_for('posts.static', filename='css/posts.css') }}">
+{% endblock %}
+
+{% block content %}
+{# ЛР10: збережені публікації («обране») #}
+<h2 class="mb-4 posts-heading"><i class="fas fa-bookmark text-warning"></i> Збережене</h2>
+{% if pagination.items %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    {% for post in pagination.items %}{{ post_card(post) }}{% endfor %}
+</div>
+{{ render_pagination(pagination, 'posts.saved') }}
+{% else %}
+<div class="sn-card p-4 text-center">
+    <h5>Тут поки порожньо</h5>
+    <p class="text-muted mb-0">Натисніть <i class="far fa-bookmark"></i> на будь-якому пості, щоб зберегти його й прочитати пізніше.</p>
+</div>
+{% endif %}
+{% endblock %}

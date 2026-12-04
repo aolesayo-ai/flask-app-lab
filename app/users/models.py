@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from flask_login import UserMixin          # ЛР9: готові методи, які потрібні Flask-Login
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app import bcrypt, db, login_manager   # ЛР9: bcrypt і login_manager створені в app/__init__.py
@@ -19,6 +19,39 @@ followers = db.Table(
     db.Column('followed_id', db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
     db.Column('created_at', db.DateTime, server_default=func.now()),
 )
+
+# ================= ЛР10: обране — «багато до багатьох» User <-> Post =================
+# Користувач зберігає пости, щоб прочитати пізніше. Пара (user_id, post_id) унікальна.
+bookmarks = db.Table(
+    'bookmarks',
+    db.Column('user_id', db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('post_id', db.Integer, db.ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True),
+    db.Column('created_at', db.DateTime, server_default=func.now()),
+)
+
+# хто може писати користувачу особисті повідомлення
+MESSAGES_EVERYONE = 'everyone'
+MESSAGES_FOLLOWING = 'following'   # лише ті, на кого користувач сам підписаний
+MESSAGES_NOBODY = 'nobody'
+
+
+class UserSettings(db.Model):
+    """ЛР10: налаштування користувача — зв'язок «ОДИН ДО ОДНОГО» з User.
+
+    У кожного користувача рівно один рядок налаштувань: user_id тут водночас
+    первинний і зовнішній ключ, тому другого рядка для того самого користувача бути не може.
+    З боку User це relationship(uselist=False) — user.settings повертає ОДИН об'єкт, а не список.
+    """
+    __tablename__ = 'user_settings'
+
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    messages_from: Mapped[str] = mapped_column(String(20), nullable=False, default=MESSAGES_EVERYONE,
+                                               server_default=MESSAGES_EVERYONE)
+    email_on_message: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=db.true())
+    show_email: Mapped[bool] = mapped_column(nullable=False, default=False, server_default=db.false())
+    show_liked_posts: Mapped[bool] = mapped_column(nullable=False, default=True, server_default=db.true())
+
+    user: Mapped['User'] = relationship(back_populates='settings')
 
 
 # ЛР9: User успадковує UserMixin. Він додає моделі властивості та методи, які вимагає Flask-Login:
@@ -52,6 +85,11 @@ class User(UserMixin, db.Model):
     comments: Mapped[list['Comment']] = relationship(back_populates='user', cascade='all, delete-orphan')
     # ЛР10: пости, які користувач лайкнув (через таблицю post_likes)
     liked_posts: Mapped[list['Post']] = relationship(secondary='post_likes', back_populates='liked_by')
+    # ЛР10: збережені пости («обране»)
+    saved_posts: Mapped[list['Post']] = relationship(secondary=bookmarks, back_populates='saved_by')
+    # ЛР10: налаштування — «один до одного» (uselist=False -> один об'єкт, не список)
+    settings: Mapped['UserSettings'] = relationship(back_populates='user', uselist=False,
+                                                    cascade='all, delete-orphan')
 
     # ================= ЛР10: підписки =================
     # following — на кого Я підписаний; followers — хто підписаний на МЕНЕ.
@@ -109,6 +147,30 @@ class User(UserMixin, db.Model):
         self.following.remove(user)
         return True
 
+    # ---------- ЛР10: обране ----------
+    def has_saved(self, post) -> bool:
+        return post in self.saved_posts
+
+    # ---------- ЛР10: налаштування (1:1) ----------
+    def get_settings(self) -> UserSettings:
+        """Повертає налаштування, створюючи їх зі значеннями за замовчуванням, якщо їх ще немає."""
+        if self.settings is None:
+            self.settings = UserSettings()
+        return self.settings
+
+    def can_receive_message_from(self, sender: 'User') -> bool:
+        """Чи може sender написати цьому користувачу (з урахуванням налаштувань приватності)."""
+        if sender is None or sender.id == self.id:
+            return False
+        if sender.is_admin:
+            return True
+        mode = self.settings.messages_from if self.settings else MESSAGES_EVERYONE
+        if mode == MESSAGES_NOBODY:
+            return False
+        if mode == MESSAGES_FOLLOWING:
+            return self.is_following(sender)
+        return True
+
     # ---------- допоміжне для шаблонів ----------
     @property
     def display_name(self) -> str:
@@ -120,6 +182,9 @@ class User(UserMixin, db.Model):
 
     def __repr__(self) -> str:
         return f'<User {self.username!r} ({self.email})>'
+
+    def __str__(self) -> str:
+        return self.username
 
 
 # ЛР9: user_loader — через нього Flask-Login отримує current_user з id у сесії (рядком, тому int()).

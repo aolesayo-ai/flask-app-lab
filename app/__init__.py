@@ -10,6 +10,7 @@ from flask_login import LoginManager     # ЛР9: керування входо�
 from flask_mail import Mail              # ЛР10: електронні листи
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect   # ЛР10: CSRF-захист усіх POST-запитів, зокрема AJAX
+from flask_socketio import SocketIO      # ЛР10: повідомлення й сповіщення в реальному часі (WebSocket)
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
@@ -49,6 +50,8 @@ login_manager.login_message_category = 'info'
 mail = Mail()
 csrf = CSRFProtect()
 ckeditor = CKEditor()
+# async_mode='threading' — працює зі звичайним сервером розробки, без eventlet/gevent
+socketio = SocketIO(async_mode='threading')
 
 
 def _configure_logging(app):
@@ -81,6 +84,10 @@ def create_app(config_name=None):
     mail.init_app(app)            # ЛР10
     csrf.init_app(app)            # ЛР10: кожен POST має містити CSRF-токен (форма чи заголовок X-CSRFToken)
     ckeditor.init_app(app)        # ЛР10
+    # обробники подій WebSocket треба зареєструвати ДО init_app: тоді Flask-SocketIO
+    # запам'ятовує їх і підключає до кожного нового застосунку (важливо для тестів)
+    from . import realtime  # noqa: F401
+    socketio.init_app(app)        # ЛР10: WebSocket-з'єднання (див. app/realtime.py)
     _configure_logging(app)       # ЛР10
 
     # маршрути та блюпринти
@@ -108,8 +115,17 @@ def create_app(config_name=None):
     from .search import search_bp
     app.register_blueprint(search_bp)
 
+    from .messages import messages_bp
+    app.register_blueprint(messages_bp)
+
+    from .moderation import moderation_bp
+    app.register_blueprint(moderation_bp)
+
+
     from .api import api_bp
+    from .api.views import swagger_ui
     app.register_blueprint(api_bp)
+    app.add_url_rule('/api/docs', 'api_docs', swagger_ui)   # ЛР10: Swagger UI
 
     from .admin_panel import init_admin
     init_admin(app)

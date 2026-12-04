@@ -135,7 +135,14 @@ def profile_page(username):
         'posts': len(user.posts), 'followers': len(user.followers), 'following': len(user.following),
         'likes': likes_received or 0, 'comments': len(user.comments),
     }
+    # ЛР10: налаштування приватності (1:1) — показувати email і вподобані пости чи ні
+    settings = user.settings
+    liked = []
+    if settings is None or settings.show_liked_posts:
+        liked = [p for p in user.liked_posts if p.is_active][-6:][::-1]
     return render_template('users/profile_page.html', user=user, pagination=pagination, stats=stats,
+                           liked=liked, show_email=bool(settings and settings.show_email),
+                           can_message=current_user.is_authenticated and user.can_receive_message_from(current_user),
                            title=user.display_name)
 
 
@@ -151,13 +158,24 @@ def follow_list(username, kind):
 @users_bp.route('/edit-profile', methods=['GET', 'POST'])
 @login_required
 def edit_profile():
+    settings = current_user.get_settings()          # ЛР10: налаштування «один до одного»
     form = EditProfileForm(original_user=current_user, obj=current_user)
+    if not form.is_submitted():
+        # поля налаштувань беремо з окремого об'єкта UserSettings
+        form.messages_from.data = settings.messages_from
+        form.email_on_message.data = settings.email_on_message
+        form.show_email.data = settings.show_email
+        form.show_liked_posts.data = settings.show_liked_posts
     if form.validate_on_submit():
         current_user.username = form.username.data
         current_user.full_name = form.full_name.data or None
         current_user.location = form.location.data or None
         current_user.bio = form.bio.data or None
         current_user.email_notifications = form.email_notifications.data
+        settings.messages_from = form.messages_from.data
+        settings.email_on_message = form.email_on_message.data
+        settings.show_email = form.show_email.data
+        settings.show_liked_posts = form.show_liked_posts.data
         try:
             if form.remove_avatar.data and current_user.avatar:
                 delete_file(avatar_folder(), current_user.avatar)

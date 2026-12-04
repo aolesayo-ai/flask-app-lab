@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timedelta
 import re
 
 from flask import abort, current_app, flash, redirect, render_template, request, url_for
@@ -9,14 +10,14 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app import db
 from app.notifications.models import KIND_COMMENT, KIND_REPLY, notify
-from app.users.models import User, followers
+from app.users.models import User, bookmarks, followers
 from app.utils.decorators import check_owner_or_admin
 from app.utils.text import sanitize_html
 from app.utils.uploads import InvalidImageError, delete_file, save_image
 
 from . import post_bp
 from .forms import CATEGORY_LABELS, CommentForm, DeleteForm, PostForm
-from .models import Comment, Post, Tag
+from .models import Comment, Post, Tag, post_likes, post_tags
 
 
 @post_bp.app_template_filter('post_category')
@@ -57,7 +58,7 @@ def posts_query():
     """Базовий запит видимих постів з усіма зв'язками, потрібними карткам (2-4 SQL-запити замість N+1)."""
     return (db.select(Post)
             .options(joinedload(Post.user), selectinload(Post.tags),
-                     selectinload(Post.liked_by), selectinload(Post.comments))
+                     selectinload(Post.liked_by), selectinload(Post.comments), selectinload(Post.saved_by))
             .where(Post.is_active.is_(True))
             .order_by(Post.posted.desc(), Post.id.desc()))
 
@@ -131,7 +132,47 @@ def feed():
         db.select(User).where(User.id != current_user.id, User.id.not_in(followed_ids))
         .order_by(db.func.random()).limit(4)).all()
     return render_template('posts/feed.html', pagination=pagination, suggestions=suggestions,
-                           title='Моя стрічка')
+                           popular=popular_posts(exclude_user=current_user), title='Моя стрічка')
+
+
+# ---------- ЛР10: рекомендації публікацій ----------
+
+def popular_posts(limit=5, exclude_user=None):
+    """«Популярне»: найбільше лайків за останні 30 днів; без власних і вже лайкнутих постів."""
+    likes = db.func.count(post_likes.c.user_id)
+    stmt = (db.select(Post)
+            .outerjoin(post_likes, post_likes.c.post_id == Post.id)
+            .where(Post.is_active.is_(True), Post.posted >= datetime.utcnow() - timedelta(days=30))
+            .group_by(Post.id)
+            .order_by(likes.desc(), Post.posted.desc())
+            .limit(limit))
+    if exclude_user is not None:
+        liked_ids = db.select(post_likes.c.post_id).where(post_likes.c.user_id == exclude_user.id)
+        stmt = stmt.where(Post.user_id != exclude_user.id, Post.id.not_in(liked_ids))
+    return db.session.scalars(stmt).all()
+
+
+def related_posts(post, limit=3):
+    """«Схожі пости»: найбільше спільних тегів, далі — та сама категорія."""
+    tag_ids = [t.id for t in post.tags]
+    common = db.func.count(post_tags.c.tag_id)
+    stmt = (db.select(Post)
+            .outerjoin(post_tags, db.and_(post_tags.c.post_id == Post.id, post_tags.c.tag_id.in_(tag_ids or [0])))
+            .where(Post.id != post.id, Post.is_active.is_(True))
+            .group_by(Post.id)
+            .order_by(common.desc(), (Post.category == post.category).desc(), Post.posted.desc())
+            .limit(limit))
+    return db.session.scalars(stmt).all()
+
+
+@post_bp.route('/saved')
+@login_required
+def saved():
+    """ЛР10: збережені («обрані») пости, нові закладки зверху."""
+    stmt = (posts_query().join(bookmarks, bookmarks.c.post_id == Post.id)
+            .where(bookmarks.c.user_id == current_user.id)
+            .order_by(None).order_by(bookmarks.c.created_at.desc(), Post.id.desc()))
+    return render_template('posts/saved.html', pagination=paginate(stmt), title='Збережене')
 
 
 @post_bp.route('/<int:id>')
@@ -141,7 +182,8 @@ def detail_post(id):
         abort(404)   # приховані пости бачить лише автор і адмін
     top_comments = [c for c in post.comments if c.parent_id is None]
     return render_template('posts/detail_post.html', post=post, comments=top_comments,
-                           comment_form=CommentForm(), delete_form=DeleteForm(), title=post.title)
+                           comment_form=CommentForm(), delete_form=DeleteForm(),
+                           related=related_posts(post), title=post.title)
 
 
 # ---------- Create ----------

@@ -23,6 +23,12 @@
         </div>
         {{ render_field(form.bio) }}
         {{ render_field(form.email_notifications) }}
+        {# ЛР10: налаштування приватності — таблиця user_settings (зв'язок «один до одного» з users) #}
+        <h5 class="mt-4 mb-2">🔒 Приватність і повідомлення</h5>
+        {{ render_field(form.messages_from) }}
+        {{ render_field(form.email_on_message) }}
+        {{ render_field(form.show_email) }}
+        {{ render_field(form.show_liked_posts) }}
         <div class="d-flex gap-2">
             {{ form.submit(class="btn btn-primary") }}
             <a class="btn btn-outline-secondary" href="{{ url_for('users.profile_page', username=current_user.username) }}">Скасувати</a>

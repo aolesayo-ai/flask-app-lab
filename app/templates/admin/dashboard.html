@@ -3,16 +3,22 @@
 {% block body %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="mb-0">Статистика активності</h2>
-    <a href="{{ url_for('posts.all_posts') }}" class="btn btn-outline-secondary btn-sm">← На сайт</a>
+    <div>
+        {% if stats.reports_new %}
+        <a href="{{ url_for('admin_reports.index_view') }}" class="btn btn-danger btn-sm">🚩 Розглянути скарги ({{ stats.reports_new }})</a>
+        {% endif %}
+        <a href="{{ url_for('posts.all_posts') }}" class="btn btn-outline-secondary btn-sm">← На сайт</a>
+    </div>
 </div>
 
 <div class="row">
     {% set cards = [
         ('Користувачі', stats.users, 'primary'), ('Пости', stats.posts, 'success'),
         ('Коментарі', stats.comments, 'info'), ('Лайки', stats.likes, 'danger'),
-        ('Підписки', stats.follows, 'warning'), ('Теги', stats.tags, 'secondary')] %}
+        ('Підписки', stats.follows, 'warning'), ('Теги', stats.tags, 'secondary'),
+        ('Повідомлення', stats.messages, 'dark'), ('Нові скарги', stats.reports_new, 'danger')] %}
     {% for label, value, color in cards %}
-    <div class="col-6 col-md-4 col-lg-2 mb-3">
+    <div class="col-6 col-md-3 mb-3">
         <div class="card border-{{ color }} h-100">
             <div class="card-body text-center">
                 <div class="h3 mb-0 text-{{ color }}">{{ value }}</div>

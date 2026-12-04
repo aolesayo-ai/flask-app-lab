@@ -76,6 +76,7 @@ def post_to_dict(post, full=False):
         'posted': post.posted.isoformat() if post.posted else None,
         'tags': [tag.name for tag in post.tags],
         'likes': post.like_count, 'liked': post.is_liked_by(current_user),
+        'saved': post.is_saved_by(current_user),
         'comments': len(post.comments),
         'image': url_for('posts.static', filename=f'uploads/{post.image}', _external=True) if post.image else None,
         'url': url_for('posts.detail_post', id=post.id, _external=True),
@@ -296,3 +297,72 @@ def read_notifications():
         .values(is_read=True))
     db.session.commit()
     return jsonify({'unread': 0})
+
+
+# ---------------- ЛР10: обране ----------------
+
+@api_bp.post('/posts/<int:id>/bookmark')
+@api_login_required
+def bookmark_post(id):
+    """Зберегти пост в обране."""
+    post = db.get_or_404(Post, id)
+    if post not in current_user.saved_posts:
+        current_user.saved_posts.append(post)
+        db.session.commit()
+    return jsonify({'saved': True})
+
+
+@api_bp.delete('/posts/<int:id>/bookmark')
+@api_login_required
+def unbookmark_post(id):
+    post = db.get_or_404(Post, id)
+    if post in current_user.saved_posts:
+        current_user.saved_posts.remove(post)
+        db.session.commit()
+    return jsonify({'saved': False})
+
+
+# ---------------- ЛР10: особисті повідомлення ----------------
+
+@api_bp.get('/messages/<username>')
+@api_login_required
+def get_messages(username):
+    """Історія діалогу з користувачем."""
+    from app.messages.models import conversation_stmt
+    partner = db.first_or_404(db.select(User).where(User.username == username))
+    items = db.session.scalars(conversation_stmt(current_user.id, partner.id)).all()
+    return jsonify({'items': [m.to_dict() for m in items]})
+
+
+@api_bp.post('/messages/<username>')
+@api_login_required
+def post_message(username):
+    """Надіслати повідомлення. Тіло: {"body": "..."}; доставляється отримувачу миттєво через WebSocket."""
+    from app.messages.models import send_message
+    partner = db.first_or_404(db.select(User).where(User.username == username))
+    if partner.id == current_user.id:
+        return error(400, 'Не можна написати самому собі.')
+    if not partner.can_receive_message_from(current_user):
+        return error(403, 'Користувач приймає повідомлення лише від тих, на кого підписаний.')
+    body = str((get_json() or {}).get('body', '')).strip()
+    if not 1 <= len(body) <= 2000:
+        return error(400, 'Повідомлення: від 1 до 2000 символів.')
+    message = send_message(current_user, partner, body)
+    response = jsonify(message.to_dict())
+    response.status_code = 201
+    return response
+
+
+# ---------------- ЛР10: документація API (OpenAPI / Swagger) ----------------
+
+@api_bp.get('/openapi.json')
+def openapi_spec():
+    """Специфікація API у форматі OpenAPI 3 (її читає Swagger UI)."""
+    from .openapi import build_spec
+    return jsonify(build_spec())
+
+
+def swagger_ui():
+    """Сторінка Swagger UI (/api/docs): інтерактивна документація й тестування API."""
+    from flask import render_template
+    return render_template('swagger.html')
